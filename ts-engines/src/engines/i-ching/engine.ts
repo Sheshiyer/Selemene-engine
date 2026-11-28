@@ -2,20 +2,12 @@
 
 import type { ConsciousnessEngine, EngineInput, EngineMetadata, EngineOutput } from '../../types'
 import { EngineValidationError } from '../../utils'
-import { SeededRandom, getDefaultSeed } from '../../utils/random'
+import { SeededRandom, assertValidSeed, getDefaultSeed } from '../../utils/random'
 import { type Hexagram, getHexagramByNumber, linesToHexagramNumber } from './wisdom'
 import { generateWitnessPrompts } from './witness'
 
 export type LineValue = 6 | 7 | 8 | 9
 const I_CHING_VERSION = '1.1.0'
-
-function validateSeed(seed: number): void {
-  if (!Number.isSafeInteger(seed) || seed < 0) {
-    throw new EngineValidationError('Seed must be a nonnegative safe integer.', 'INVALID_SEED', {
-      field: 'seed',
-    })
-  }
-}
 
 export function threeCoinLineValue(coins: readonly number[]): LineValue {
   if (coins.length !== 3 || coins.some((coin) => coin !== 2 && coin !== 3)) {
@@ -25,7 +17,7 @@ export function threeCoinLineValue(coins: readonly number[]): LineValue {
 }
 
 export function castThreeCoinLines(seed: number): LineValue[] {
-  validateSeed(seed)
+  assertValidSeed(seed)
   // SeededRandom mixes the seed with SplitMix64, so small seeds no longer start
   // from correlated states and no initial draws need discarding.
   const rng = new SeededRandom(seed)
@@ -145,7 +137,7 @@ export class IChingEngine implements ConsciousnessEngine {
     const startTime = performance.now()
     const seedSource: SeedSource = input.seed === undefined ? 'generated' : 'request'
     const seed = input.seed === undefined ? getDefaultSeed() : input.seed
-    validateSeed(seed)
+    assertValidSeed(seed)
 
     const question = input.question === undefined ? input.parameters.question : input.question
     if (question !== undefined && (typeof question !== 'string' || question.trim() === '')) {
