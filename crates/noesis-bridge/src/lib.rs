@@ -69,6 +69,8 @@ pub struct SidecarEngineHealth {
     pub healthy: bool,
     pub detail: String,
     pub latency_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub implementation_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
