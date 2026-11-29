@@ -224,7 +224,7 @@ export interface LivenessResponse {
 /** Readiness endpoint response */
 export interface ReadinessResponse {
   status: 'ready' | 'degraded'
-  engines: EngineHealthStatus[]
+  engines: Array<EngineHealthStatus & { implementation_version?: string }>
   failed_engines: string[]
 }
 
