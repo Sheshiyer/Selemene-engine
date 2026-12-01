@@ -14,7 +14,7 @@ import type {
   ReadinessResponse,
 } from '../types'
 import { isEngineValidationError } from '../utils'
-import { EngineRegistry, registry } from './registry'
+import { EngineRegistry, registerTypeScriptRuntimeEngines, registry } from './registry'
 
 const startTime = Date.now()
 
@@ -253,4 +253,4 @@ export function createServer(engineRegistry: EngineRegistry = registry) {
   return app
 }
 
-export { EngineRegistry, registry }
+export { EngineRegistry, registerTypeScriptRuntimeEngines, registry }
