@@ -1,3 +1,5 @@
+> **Historical (marked 2026-12-01).** This board layout and wave plan are no longer current. The plan of record is `docs/plans/2026-10-28-deep-pass-review.md`, and current state is in `ISA.md`.
+
 # Consciousness Engine Roadmap - GitHub Project Configuration
 
 ## Project Overview
