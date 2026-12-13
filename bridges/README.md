@@ -41,10 +41,10 @@ For detailed CLI usage, options, and framework-specific examples, see the [CLI d
 
 ## Engines Covered
 
-The bridge generates tools for all 16 Noesis engines:
+The public catalog is 18 engines: 12 Rust and 6 TypeScript, matching `docs/baseline/engine-matrix.json`.
 
-- **11 Rust engines** (live): Panchanga, Numerology, Biorhythm, Human Design, Gene Keys, Vimshottari, Biofield, Vedic Clock, Face Reading, Nadabrahman, Transits
-- **5 TypeScript engines** (live): Tarot, I-Ching, Enneagram, Sacred Geometry, Sigil Forge
+- **12 Rust engines**, including Financial Biosensor as a composed surface: Panchanga, Numerology, Biorhythm, Human Design, Gene Keys, Vimshottari, Biofield, Vedic Clock, Face Reading, Nadabrahman, Transits, Financial Biosensor
+- **6 TypeScript engines**: Tarot, I-Ching, Enneagram, Sacred Geometry, Sigil Forge, Raaga
 
 Plus 6 orchestrated workflows.
 
