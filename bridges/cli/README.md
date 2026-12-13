@@ -114,7 +114,7 @@ agent = Agent(role="Vedic Analyst", tools=tools)
 
 ## Engines
 
-The bridge covers all 17 public Noesis consciousness engines:
+The bridge covers 18 public Noesis consciousness engines (12 Rust, including Financial Biosensor, and 6 TypeScript):
 
 | # | Engine | Source | Status | Description |
 |---|--------|--------|--------|-------------|
@@ -129,14 +129,15 @@ The bridge covers all 17 public Noesis consciousness engines:
 | 9 | Face Reading | Rust | Live | Physiognomy analysis from birth data |
 | 10 | Nadabrahman | Rust | Live | Sound consciousness & sacred frequency |
 | 11 | Transits | Rust | Live | Planetary transits, aspects & Sade Sati |
-| 12 | Tarot | TS | Live | Archetypal card readings |
-| 13 | I-Ching | TS | Live | Book of Changes hexagram casting |
-| 14 | Enneagram | TS | Live | 9-type personality + wing analysis |
-| 15 | Sacred Geometry | TS | Live | Geometric pattern consciousness mapping |
-| 16 | Sigil Forge | TS | Live | Intention-encoded symbolic generation |
-| 17 | Raaga | TS | Live | Raga and resonance reflection |
+| 12 | Financial Biosensor | Rust | Registered | Decision-reflection surface composed over five engines and one optional biometric sample |
+| 13 | Tarot | TS | Live | Archetypal card readings |
+| 14 | I-Ching | TS | Live | Book of Changes hexagram casting |
+| 15 | Enneagram | TS | Live | 9-type personality + wing analysis |
+| 16 | Sacred Geometry | TS | Live | Geometric pattern consciousness mapping |
+| 17 | Sigil Forge | TS | Live | Intention-encoded symbolic generation |
+| 18 | Raaga | TS | Live | Raga and resonance reflection |
 
-*TypeScript engines run as a Railway sidecar on port 3001, bridged to Rust via `BridgeEngine`. All 17 public engines are exposed through the main Rust API — the TS server is transparent to callers. Capability discovery may also report internal runtime records that are not public SDK engines.*
+*TypeScript engines run as a Railway sidecar on port 3001, bridged to Rust via `BridgeEngine`. The 6 TypeScript engines are Enneagram, Tarot, I Ching, Sacred Geometry, Sigil Forge, and Raaga. Financial Biosensor is a Rust crate (`engine-financial-biosensor`), registered with the native runtime engines. Capability discovery may also report internal runtime records beyond this public catalog.*
 
 Plus 6 orchestrated workflows (birth-blueprint, daily-practice, decision-support, self-inquiry, creative-expression, full-spectrum).
 

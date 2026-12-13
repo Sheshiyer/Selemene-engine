@@ -1,6 +1,6 @@
 # @noesis/sdk
 
-TypeScript SDK for the Noesis Consciousness Engine — 17 public engines covering Vedic astrology, Human Design, Gene Keys, numerology, biorhythm, Tarot, I-Ching, Raaga, and more. Runtime capability discovery may expose additional internal or sidecar records; the public SDK contract is the 17-engine surface.
+TypeScript SDK for the Noesis Consciousness Engine. The repository public catalog is 18 engines: 12 Rust, including Financial Biosensor (`financial-biosensor`), and 6 TypeScript. This package exports the 17 ids listed below. Runtime capability discovery may expose additional internal or sidecar records. `financial-biosensor` is absent from this package's `ENGINE_IDS` list.
 
 **API**: `https://selemene.tryambakam.space` | **Web viewer**: `https://noesis.tryambakam.space`
 
@@ -48,7 +48,7 @@ const result = await client.calculate("numerology", {
 console.log(result.engine_id);
 ```
 
-## Engine coverage (17 public engines)
+## Engine ids exported by this package
 
 `biofield`, `biorhythm`, `enneagram`, `face-reading`, `gene-keys`, `human-design`, `i-ching`, `nadabrahman`, `numerology`, `panchanga`, `raaga`, `sacred-geometry`, `sigil-forge`, `tarot`, `transits`, `vedic-clock`, `vimshottari`
 

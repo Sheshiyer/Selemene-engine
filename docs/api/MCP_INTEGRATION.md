@@ -1,6 +1,6 @@
 # Purpose
 
-Provide a deterministic MCP-facing integration contract for Noesis engines and workflows (current: 17 engines).
+Provide a deterministic MCP-facing integration contract for Noesis engines and workflows (current public catalog: 18 engines, 12 Rust including Financial Biosensor, and 6 TypeScript).
 
 # Base Contract
 

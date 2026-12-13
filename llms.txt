@@ -1,8 +1,8 @@
 # Noesis
 
-> version: 3.3.0 · Computational mirror for self-inquiry. 16 live consciousness engines with sub-ms calculations. REST API with witness prompts calibrated to consciousness level.
+> version: 3.3.0 · Computational mirror for self-inquiry. 18 public engines: 12 Rust and 6 TypeScript. REST API with witness prompts calibrated to consciousness level.
 
-Noesis is a high-performance Rust + TypeScript API (repository: Selemene-engine) serving 16 calculation engines (11 Rust + 5 TypeScript) rooted in Vedic, numerological, and consciousness traditions. Each response includes a witness prompt — a question calibrated to your awareness level. Deployed at `selemene.tryambakam.space`.
+Noesis is a high-performance Rust + TypeScript API (repository: Selemene-engine) serving 18 public engines (12 Rust, including Financial Biosensor as a composed surface, and 6 TypeScript), matching `docs/baseline/engine-matrix.json`. Each response includes a witness prompt — a question calibrated to your awareness level. Deployed at `selemene.tryambakam.space`.
 
 ## API Documentation
 
@@ -27,11 +27,13 @@ Noesis is a high-performance Rust + TypeScript API (repository: Selemene-engine)
 - [Face Reading](https://selemene.tryambakam.space/api/v1/engines/face-reading/info): Facial feature analysis and personality insights
 - [Nadabrahman](https://selemene.tryambakam.space/api/v1/engines/nadabrahman/info): Sound and vibration frequency analysis
 - [Transits](https://selemene.tryambakam.space/api/v1/engines/transits/info): Planetary transit calculations and predictions
+- [Financial Biosensor](https://selemene.tryambakam.space/api/v1/engines/financial-biosensor/info): Decision-reflection surface composed over five consciousness engines and one optional biometric sample (composed surface)
 - [Enneagram](https://selemene.tryambakam.space/api/v1/engines/enneagram/info): Personality type and growth path mapping
 - [I-Ching](https://selemene.tryambakam.space/api/v1/engines/i-ching/info): Hexagram divination and change patterns
 - [Sacred Geometry](https://selemene.tryambakam.space/api/v1/engines/sacred-geometry/info): Geometric pattern and ratio analysis
 - [Sigil Forge](https://selemene.tryambakam.space/api/v1/engines/sigil-forge/info): Intention sigil creation and activation
 - [Tarot](https://selemene.tryambakam.space/api/v1/engines/tarot/info): Card spread readings and archetypal guidance
+- [Raaga](https://selemene.tryambakam.space/api/v1/engines/raaga/info): Carnatic melakarta sound therapy
 
 ## Workflows
 

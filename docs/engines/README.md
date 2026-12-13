@@ -37,7 +37,7 @@ A given engine's output appears in **up to three shapes** that do **not** always
 | **3. Runtime JSON** | what the API actually returns → what the **renderer** reads + the **fixtures** | the shape the web consumes | **the real contract** — build against this |
 
 **Three computation paths produce `result`:**
-1. **Rust `engine-*` crates** — 11 engines, wired into the `EngineResultData` enum. ⚠️ The runtime shape is the crate's **`serialize_*` function**, which often differs from the bare struct.
+1. **Rust `engine-*` crates** — 12 catalogued Rust engines, including Financial Biosensor, are wired into the `EngineResultData` enum. `engine-biofield-capture` is a separate crate and is not an `EngineResultData` variant. ⚠️ The runtime shape is the crate's **`serialize_*` function**, which often differs from the bare struct.
 2. **`noesis-vedic-api`** — the Vedic engines (panchanga, vimshottari, transits, vedic-clock) are *also* served here (JHora-verified, nested/rich JSON). When the vedic-api shape and the `engine-*` struct disagree, the **fixture / vedic-api shape is what ships**.
 3. **`ts-engines` (Bun sidecar, `:3001`)** — 6 engines (Enneagram, Tarot, I Ching, Sacred Geometry, Sigil Forge, Raaga) are TypeScript, reached from Rust via **`noesis-bridge`** (`BridgeEngine::*` → HTTP `{TS_ENGINES_URL}/engines/<id>/calculate`), which passes `result` through verbatim. Their `types.rs` OpenAPI stubs are illustration only and share **no** field names with the real JSON.
 
@@ -73,7 +73,7 @@ The biggest outcome of this audit: **almost every engine renderer reads keys the
 
 ## Engines
 
-**17 engines.** **11** have dedicated **Rust** `engine-*` crates; **6** (Enneagram, Tarot, I Ching, Sacred Geometry, Sigil Forge, Raaga) are **TypeScript** engines in the `ts-engines` Bun sidecar, proxied via `noesis-bridge`. The first 16 are in the Rust `EngineResultData` enum (`types.rs:369`); **Raaga is not** (TS-only, no stub).
+**18 public engines: 12 Rust and 6 TypeScript.** The 12 Rust entries are the `rust_engines` list in `docs/baseline/engine-matrix.json`, including Financial Biosensor (`engine-financial-biosensor`, composed surface). The **6** TypeScript engines (Enneagram, Tarot, I Ching, Sacred Geometry, Sigil Forge, Raaga) live in the `ts-engines` Bun sidecar and are proxied via `noesis-bridge`. `EngineResultData` in `crates/noesis-core/src/types.rs` includes Financial Biosensor and does not include Raaga. `engine-biofield-capture` is a Rust crate outside the 12-engine catalog. The renderer table below still documents the engines that have rows in this audit; it has no Financial Biosensor renderer row.
 
 | Engine | `engine_id`¹ | Engine impl | Renderer | Runtime source | Brand archetype (Wave-2 target) |
 |---|---|---|---|---|---|
