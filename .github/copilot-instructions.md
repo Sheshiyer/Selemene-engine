@@ -1,16 +1,16 @@
 # Noesis Engine — AI Coding Agent Instructions
 
 ## Project Overview
-Noesis (formerly Selemene Engine) is a consciousness calculation platform with **17 engines** (11 Rust + 6 TypeScript), deployed on **Railway** with **Railway Postgres** for the primary database and **Cloudflare Zero Trust** for human/admin authentication. It serves a RESTful API at `https://selemene.tryambakam.space`.
+Noesis (formerly Selemene Engine) is a consciousness calculation platform with **18 public engines** (12 Rust, including Financial Biosensor, and 6 TypeScript), deployed on **Railway** with **Railway Postgres** for the primary database and **Cloudflare Zero Trust** for human/admin authentication. It serves a RESTful API at `https://selemene.tryambakam.space`.
 
-**Current Status**: Production — all 17 engines live and calculating.
+**Current Status**: The public catalog is 18 engines. `/health` `engines_loaded` is a separate runtime figure.
 
 ## Architecture
 
 ### Engine System
 All engines implement the `ConsciousnessEngine` trait in [crates/noesis-core/src/lib.rs](../crates/noesis-core/src/lib.rs). The orchestrator in [crates/noesis-orchestrator/](../crates/noesis-orchestrator/) manages parallel execution and workflow synthesis.
 
-**11 Rust Engines** (in `crates/engine-*/`):
+**12 Rust engines** in the public catalog (`docs/baseline/engine-matrix.json` `rust_engines`):
 - `engine-panchanga` — Vedic calendar (tithi, nakshatra, yoga, karana)
 - `engine-human-design` — HD bodygraph (64 gates, 9 centers, profile)
 - `engine-gene-keys` — Shadow-Gift-Siddhi activation sequences
@@ -22,6 +22,9 @@ All engines implement the `ConsciousnessEngine` trait in [crates/noesis-core/src
 - `engine-face-reading` — Physiognomy analysis
 - `engine-nadabrahman` — Sound consciousness engine
 - `engine-transits` — Planetary transits, aspects & Sade Sati
+- `engine-financial-biosensor` — Decision-reflection surface composed over five engines and one optional biometric sample
+
+`engine-biofield-capture` is an additional Rust crate and is outside this 12-engine public catalog.
 
 **6 TypeScript Engines** (in `ts-engines/`, deployed as Railway sidecar on port 3001):
 - Tarot, I-Ching, Enneagram, Sacred Geometry, Sigil Forge, Raaga
@@ -50,7 +53,7 @@ crates/
   noesis-western-api/     Western astrology API client
   noesis-witness/         Witness prompt generation & consciousness calibration
   noesis-integration/     Integration tests & cross-engine coordination
-  engine-*/               Individual engine crates (11 Rust engines)
+  engine-*/               Individual engine crates (12 public Rust engines, plus engine-biofield-capture)
 ```
 
 ### Orchestrator Pattern

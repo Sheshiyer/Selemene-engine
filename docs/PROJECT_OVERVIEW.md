@@ -31,7 +31,7 @@ Sentry error tracking is integrated (`sentry 0.34`, `sentry-tower`), configured 
 
 ### Engines That Calculate Real Values
 
-All 17 engines (11 Rust + 6 TypeScript) produce genuine calculations:
+The public catalog is 18 engines: 12 Rust, including Financial Biosensor, and 6 TypeScript. The engines below are the ones this overview describes in detail:
 
 **Panchanga** (native Rust): Computes Julian Day conversion, solar/lunar longitudes, tithi, nakshatra, yoga, karana, and vara. The current engine prefers Swiss-Ephemeris-backed solar/lunar positions and falls back to local approximations only when needed. Recent hygiene fixes validated the canonical `1991-08-13 13:31 Asia/Kolkata` birth chart and the `2026-03-10` Bengaluru day Panchang karana sequence against trusted references.
 
@@ -273,12 +273,12 @@ The engine calculation times are genuinely fast — Gene Keys at 0.012ms, most o
 
 ## 9. Summary
 
-The Selemene Engine is a serious piece of infrastructure. 17 engines (11 Rust + 6 TypeScript) produce real calculations, the auth system works end-to-end against Railway Postgres with Cloudflare Zero Trust for human/admin access, the deployment pipeline is solid, and the test coverage is strong. The codebase is honest about what's stubbed (biofield, face reading) and the architecture supports clean extension.
+The Selemene Engine is a serious piece of infrastructure. The public catalog is 18 engines (12 Rust, including Financial Biosensor, and 6 TypeScript). The auth system works end-to-end against Railway Postgres with Cloudflare Zero Trust for human/admin access, the deployment pipeline is solid, and the test coverage is strong. The codebase is honest about what's stubbed (biofield, face reading) and the architecture supports clean extension.
 
 The most impactful improvements are: rotating the exposed JWT secret (security), completing the workflow synthesizers (product value), and re-enabling Redis L2 cache (performance). Everything else is polish, cleanup, or future roadmap.
 
 **Total LOC**: ~54,000 Rust + ~2,000 TypeScript scaffolding
 **Tests**: 1,321+ functions across 41 files
-**Engines**: 17 (11 Rust + 6 TypeScript)
+**Engines**: 18 public (12 Rust, including Financial Biosensor, and 6 TypeScript)
 **Live**: https://selemene.tryambakam.space
 **Auth**: Working end-to-end with Railway Postgres and Cloudflare Zero Trust

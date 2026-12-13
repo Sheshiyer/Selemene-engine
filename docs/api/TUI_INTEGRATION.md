@@ -1,6 +1,6 @@
 # TUI Integration Guide — Noesis Terminal Interface
 
-**TUI**: The Noesis Terminal User Interface — a rich, interactive terminal viewer for all 17 public consciousness engines.
+**TUI**: The Noesis Terminal User Interface — a rich, interactive terminal viewer for the engines in its engine picker. The public catalog is 18 engines (12 Rust, including Financial Biosensor, and 6 TypeScript).
 
 **Production URLs**: `3437.tryambakam.space` | `noesis.tryambakam.space`  
 **Backend API**: `https://selemene.tryambakam.space`
@@ -63,7 +63,7 @@ X-Api-Key: nk_...
 }
 ```
 
-### Full-spectrum workflow (all 17 public engines)
+### Full-spectrum workflow (17 engines declared by the workflow)
 
 ```
 POST https://selemene.tryambakam.space/api/v1/workflows/full-spectrum/execute
@@ -145,7 +145,7 @@ const client = new NoesisClient("https://selemene.tryambakam.space", {
   authToken: process.env.NOESIS_API_KEY,
 });
 
-// Full-spectrum (all 17 public engines)
+// Full-spectrum (17 engines declared by the workflow)
 const result = await client.workflow("full-spectrum", {
   birth_data: { date: "1991-08-13", time: "13:19", timezone: "Asia/Kolkata" }
 });

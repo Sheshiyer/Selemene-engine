@@ -12,7 +12,7 @@
 <p align="center">
   <strong>Live:</strong> <a href="https://selemene.tryambakam.space/health/live">selemene.tryambakam.space</a>
   &nbsp;·&nbsp;
-  <strong>17 public engines</strong>
+  <strong>18 public engines</strong>
   &nbsp;·&nbsp;
   <strong>6 workflows</strong>
   &nbsp;·&nbsp;
@@ -51,7 +51,7 @@
 >
 > **Every system you've tried positioned you as user, not author.**
 >
-> Selemene Engine offers something different: 17 public symbolic mirrors that reflect patterns in your birth data, timing, and energetic signature. Not to give answers, but to train self-consciousness.
+> Selemene Engine offers something different: 18 public symbolic mirrors that reflect patterns in your birth data, timing, and energetic signature. Not to give answers, but to train self-consciousness.
 >
 > Built in Rust, with Swiss Ephemeris-backed astronomical calculations and validated fixtures. Outputs remain reflective, not predictive.
 >
@@ -92,12 +92,12 @@ Apps that gamify meditation. Courses that promise transformation. Retreats that 
 
 Each delivered value while creating dependency.
 
-Selemene offers something different: **17 public symbolic mirrors** that reflect patterns in your birth data, timing, and energetic signature. Not to give answers, but to train the capacity to witness yourself.
+Selemene offers something different: **18 public symbolic mirrors** that reflect patterns in your birth data, timing, and energetic signature. Not to give answers, but to train the capacity to witness yourself.
 
 ### Built Different
 - **Sub-millisecond calculations** — Technical rigor in service of inquiry
 - **Swiss Ephemeris-backed Vedic core** — Panchanga, Vimshottari, and Transits validated against trusted chart references
-- **17 public engines, one coherence** — Vedic, Western, and biofield traditions integrated
+- **18 public engines, one coherence** — 12 Rust, including Financial Biosensor, and 6 TypeScript
 - **Two surfaces** — Deterministic Rust + agent-friendly narrative witness pipeline (language, relationship, Folio, NotebookLM)
 - **Anti-dependency design** — Succeeds when you outgrow it
 
@@ -118,7 +118,7 @@ Each promised clarity while positioning you as dependent user, not sovereign aut
 - **Productivity:** Optimizes actions, but who chose the target?
 
 ### The Alternative
-Selemene doesn't deliver answers. It offers **mirrors** — 17 symbolic lenses calibrated to reflect different frequencies of your pattern.
+Selemene doesn't deliver answers. It offers **mirrors** — 18 symbolic lenses calibrated to reflect different frequencies of your pattern.
 
 **Not prediction. Reflection. Inquiry. Witness.**
 
@@ -349,7 +349,7 @@ let output = client.calculate("numerology", profile.to_engine_input()).await?;
 println!("{}", MarkdownRenderer::new().render_engine_output(&output));
 ```
 
-**Features:** HTTP client for all 17 public engines & 6 workflows, local profile management (`~/.noesis/profile.json`), macOS Keychain API key storage, Markdown/JSON report rendering, TOML + env config.
+**Features:** HTTP client for the Rust SDK `ENGINES` list and 6 workflows, local profile management (`~/.noesis/profile.json`), macOS Keychain API key storage, Markdown/JSON report rendering, TOML + env config. The public catalog count above is separate from that client list.
 
 ### Terminal TUI (`noesis-tui`)
 
@@ -359,7 +359,7 @@ Full interactive terminal interface built with Ratatui. Run engines, browse work
 cargo run --bin noesis-tui
 ```
 
-**Screens:** Welcome (with connection status) · Onboarding wizard (8-step profile setup) · Engine picker (17 public engines, `/` to filter) · Workflow picker (6 workflows) · Result display (styled Markdown, scroll, export) · History browser (past readings) · Profile editor (birth data + API key)
+**Screens:** Welcome (with connection status) · Onboarding wizard (8-step profile setup) · Engine picker (`/` to filter) · Workflow picker (6 workflows) · Result display (styled Markdown, scroll, export) · History browser (past readings) · Profile editor (birth data + API key)
 
 **Keybinds:** `j/k` navigate · `Enter` select · `/` filter · `e` export MD · `J` export JSON · `r` re-run · `?` help overlay · `Ctrl+Q` quit
 
@@ -426,89 +426,125 @@ See `docs/assets/images/engines/` for the full collection (videos + posters + co
 
 <br>
 
-## ✦ The 17 Engines
+## ✦ The 18 Public Engines
 
 Each engine is a **mirror**, not a method. They don't predict; they reflect. The value isn't in the calculation — it's in what you witness when you see the pattern.
 
+The public catalog is **18 engines: 12 Rust and 6 TypeScript**. Financial Biosensor is one of the 12 Rust engines (`crates/engine-financial-biosensor`, `docs/baseline/engine-matrix.json` `rust_engines`). The 6 TypeScript engines are the `ts_engines` entries. `engine-biofield-capture` is a Rust crate outside this catalog.
+
 <br>
 
-### Rust Engines (11)
+### Rust Engines (12)
 
 <table>
 <tr>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Panchanga</strong><br>
 <sub>Tithi · Nakshatra · Yoga · Karana</sub><br>
 <code>date, lat/lng</code>
 </td>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Human Design</strong><br>
 <sub>Type · Centers · Gates · Profile</sub><br>
 <code>date, time, lat/lng</code>
 </td>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Gene Keys</strong><br>
 <sub>Shadow · Gift · Siddhi</sub><br>
 <code>date, time, lat/lng</code>
 </td>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Vimshottari</strong><br>
 <sub>120-Year Dasha Periods</sub><br>
 <code>date, time, lat/lng</code>
 </td>
-<td align="center" width="20%">
+</tr>
+<tr><td colspan="4"><br></td></tr>
+<tr>
+<td align="center" width="25%">
 <strong>Numerology</strong><br>
 <sub>Life Path · Expression</sub><br>
 <code>date, name</code>
 </td>
-</tr>
-<tr><td colspan="5"><br></td></tr>
-<tr>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Biorhythm</strong><br>
 <sub>Physical · Emotional · Intellectual</sub><br>
 <code>date</code>
 </td>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Vedic Clock</strong><br>
 <sub>TCM Meridians · Doshas</sub><br>
 <code>current_time</code>
 </td>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Biofield</strong><br>
 <sub>Vedic Chakra · Birth-Data Analysis</sub><br>
 <code>date, time, lat/lng</code>
 </td>
-<td align="center" width="20%">
+</tr>
+<tr><td colspan="4"><br></td></tr>
+<tr>
+<td align="center" width="25%">
 <strong>Face Reading</strong><br>
 <sub>Physiognomy Analysis</sub><br>
 <code>photo</code>
 </td>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Transits</strong><br>
 <sub>Current Planetary Positions</sub><br>
 <code>date, time, lat/lng</code>
 </td>
-</tr>
-<tr><td colspan="5"><br></td></tr>
-<tr>
-<td align="center" width="20%">
+<td align="center" width="25%">
 <strong>Nadabrahman</strong><br>
 <sub>Sound Current · Mantra Resonance</sub><br>
 <code>date, time, lat/lng</code>
 </td>
-<td align="center" width="20%">
-<strong>Vedic Clock (alt)</strong><br>
-<sub>Hourly Meridian Flow</sub><br>
-<code>current_time</code>
-</td>
-<td align="center" width="20%" colspan="3">
-<em>+ 6 more in the full matrix</em>
+<td align="center" width="25%">
+<strong>Financial Biosensor</strong><br>
+<sub>Decision-reflection surface</sub><br>
+<code>composed over five engines</code>
 </td>
 </tr>
 </table>
 
-### TypeScript / Witness Pipeline (Narrative Surface)
+### TypeScript Engines (6)
+
+<table>
+<tr>
+<td align="center" width="16%">
+<strong>Enneagram</strong><br>
+<sub>9-type personality</sub><br>
+<code>ts-engines</code>
+</td>
+<td align="center" width="16%">
+<strong>Tarot</strong><br>
+<sub>Archetypal card readings</sub><br>
+<code>ts-engines</code>
+</td>
+<td align="center" width="16%">
+<strong>I Ching</strong><br>
+<sub>Hexagram casting</sub><br>
+<code>ts-engines</code>
+</td>
+<td align="center" width="16%">
+<strong>Sacred Geometry</strong><br>
+<sub>Geometric patterns</sub><br>
+<code>ts-engines</code>
+</td>
+<td align="center" width="16%">
+<strong>Sigil Forge</strong><br>
+<sub>Intention-encoded symbols</sub><br>
+<code>ts-engines</code>
+</td>
+<td align="center" width="16%">
+<strong>Raaga</strong><br>
+<sub>Rāga and resonance</sub><br>
+<code>ts-engines</code>
+</td>
+</tr>
+</table>
+
+### Witness Pipeline (Narrative Surface)
 
 - `packages/witness-pipeline` — Integrated reading orchestrator for rich multi-subject reports
 - Modes: birth-blueprint, integrated-reading (L0–L5), mother-son-lineage, business-partners, family-penta, unmarried-partners, married-partners

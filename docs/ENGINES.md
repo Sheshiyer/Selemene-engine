@@ -2,11 +2,11 @@
   <img src="assets/images/engines/2C-stained-glass-logo-nanobananapro-v2.png" alt="Selemene Engine" width="400">
 </p>
 
-<h1 align="center">The 17 Engines</h1>
+<h1 align="center">The 18 Public Engines</h1>
 
 <p align="center">
-  <em>Seventeen implemented engines acting as mirrors for inquiry and synthesis.</em><br>
-  <sub>17 implemented engines across Rust and TypeScript surfaces</sub>
+  <em>Eighteen public engines acting as mirrors for inquiry and synthesis.</em><br>
+  <sub>12 Rust, including Financial Biosensor, and 6 TypeScript</sub>
 </p>
 
 <br>
@@ -15,9 +15,9 @@
 
 <br>
 
-# Rust Engines (11)
+# Rust Engines (12)
 
-High-performance native calculation engines built in Rust with sub-millisecond performance.
+Rust engines in the public catalog, including Financial Biosensor (`crates/engine-financial-biosensor`). The native calculation engines in this section are Rust crates.
 
 For a body-paced narrative companion to these timing and pattern systems, see [Somatic Canticles](https://1319.tryambakam.space).
 
@@ -155,7 +155,7 @@ Combines Chinese Mian Xiang with Western physiognomy traditions.
 **Input:** `current_time` (prahar is derived from its hour; defaults to now) and optional `options.dosha` (`vata|pitta|kapha`), `options.rasa` or `options.mood` (one of the 9 rasas), `options.chakra` (`root … crown` or Sanskrit names)  
 **Endpoint:** `POST /api/v1/engines/nadabrahman/calculate`
 
-Returns `time_recommendation` (prahar, primary rāga, dosha dominance, energy quality), up to five scored `recommendations` with arohanam/avarohanam, and `chakra_frequency` when a chakra is given. It takes **no audio input** and performs no voice or frequency analysis, and it produces **no audio clip**. For a chosen melakarta's just-intonation data and the rendered clip, use the Raaga engine (§17). Details: [docs/engines/nadabrahman.md](engines/nadabrahman.md).
+Returns `time_recommendation` (prahar, primary rāga, dosha dominance, energy quality), up to five scored `recommendations` with arohanam/avarohanam, and `chakra_frequency` when a chakra is given. It takes **no audio input** and performs no voice or frequency analysis, and it produces **no audio clip**. For a chosen melakarta's just-intonation data and the rendered clip, use the Raaga engine (§18). Details: [docs/engines/nadabrahman.md](engines/nadabrahman.md).
 
 <br>
 
@@ -179,13 +179,27 @@ Returns `time_recommendation` (prahar, primary rāga, dosha dominance, energy qu
 
 <br>
 
+## 12. Financial Biosensor Engine
+
+**Decision-reflection surface** — Composes five registered engines (Human Design, Gene Keys, Vimshottari, Transits, and Biorhythm) and one optional biometric sample. Rust crate `engine-financial-biosensor`. It reports what its sources register; it does not decide, and it does not forecast.
+
+**Endpoint:** `POST /api/v1/engines/financial-biosensor/calculate`
+
+`required_phase` is 3. Provenance uses `backend_id` `composed-native-rust` (see the table below). Absent contributors lower `coverage`; they are not a fallback.
+
+<br>
+
+---
+
+<br>
+
 # TypeScript Engines (6)
 
 Esoteric calculation engines built in TypeScript, bridged to main Rust API.
 
 <br>
 
-## 12. Tarot Engine
+## 13. Tarot Engine
 
 **78-card system** — Birth cards, yearly cycles, archetypal progression through Major Arcana.
 
@@ -201,7 +215,7 @@ Esoteric calculation engines built in TypeScript, bridged to main Rust API.
 
 <br>
 
-## 13. I Ching Engine
+## 14. I Ching Engine
 
 **64 hexagrams** — Seeded three-coin simulation or manual King Wen selection (yarrow stalks are not implemented and return `UNSUPPORTED_METHOD`). Derives changing lines and the relating hexagram from the line values.
 
@@ -212,7 +226,7 @@ Esoteric calculation engines built in TypeScript, bridged to main Rust API.
 
 <br>
 
-## 14. Enneagram Engine
+## 15. Enneagram Engine
 
 **9 personality types** — Core type, wing, tritype (assessment only), integration/disintegration arrows, centers.
 
@@ -232,7 +246,7 @@ Esoteric calculation engines built in TypeScript, bridged to main Rust API.
 
 <br>
 
-## 15. Sacred Geometry Engine
+## 16. Sacred Geometry Engine
 
 **Platonic solids & geometric patterns** — Symbolic lookup of a sacred form (description, symbolism, elements, numerology, meditation prompt) from a static table, numeric construction data for the form, plus templated witness prompts. TypeScript engine (`ts-engines/src/engines/sacred-geometry`), reached through `noesis-bridge`.
 
@@ -243,7 +257,7 @@ Includes Flower of Life, Metatron's Cube, Sri Yantra, Golden Spiral. Emits a con
 
 <br>
 
-## 16. Sigil Forge Engine
+## 17. Sigil Forge Engine
 
 **Intent manifestation** — Transforms text intentions into visual sigils using letter reduction, geometric encoding, and symbolic transformation methods.
 
@@ -254,7 +268,7 @@ Combines Austin Osman Spare's method with planetary and angelic signatures.
 
 <br>
 
-## 17. Raaga Engine
+## 18. Raaga Engine
 
 **Carnatic melakarta sound therapy** — For a chosen melakarta (1–72, by number or name, or auto-selected by dosha × prahar) returns its just-intonation swaras, Strudel-compatible ratio arrays, chakra/dosha context and prahar timing. TypeScript engine (`ts-engines/src/engines/raaga`), reached through `noesis-bridge`.
 
