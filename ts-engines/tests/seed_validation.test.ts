@@ -1,11 +1,13 @@
 /**
  * Seed validation across the seeded TypeScript engines.
  *
- * SeededRandom converts the seed with BigInt(), which throws a RangeError for
- * non-integer and non-finite numbers. The sidecar's route schema only checks
- * that `seed` is a number, so `seed: 1.5` used to escape as a 500
- * CALCULATION_ERROR. Every seeded engine must instead reject it up front with
- * the same INVALID_SEED validation error I Ching already uses.
+ * Every seeded engine shares one rule (assertValidSeed): a seed, when given,
+ * must be a nonnegative safe integer. SeededRandom converts the seed with
+ * BigInt(), which throws for non-integer and non-finite numbers (once a 500),
+ * silently wraps negative integers modulo 2^64, and receives integers above
+ * Number.MAX_SAFE_INTEGER already rounded by JSON parsing. The sidecar's route
+ * schema only checks that `seed` is a number, so all of these must be rejected
+ * up front with INVALID_SEED.
  */
 import { describe, expect, it } from 'bun:test'
 import { EnneagramEngine } from '../src/engines/enneagram'
@@ -15,7 +17,7 @@ import { SigilForgeEngine } from '../src/engines/sigil-forge'
 import { TarotEngine } from '../src/engines/tarot'
 import { EngineRegistry, createServer } from '../src/server'
 import type { ConsciousnessEngine } from '../src/types'
-import { EngineValidationError } from '../src/utils'
+import { EngineValidationError, assertValidSeed } from '../src/utils'
 
 const ENGINES: Array<[string, ConsciousnessEngine, Record<string, unknown>]> = [
   ['tarot', new TarotEngine(), {}],
@@ -24,6 +26,25 @@ const ENGINES: Array<[string, ConsciousnessEngine, Record<string, unknown>]> = [
   ['sacred-geometry', new SacredGeometryEngine(), {}],
   ['sigil-forge', new SigilForgeEngine(), { intention: 'a synthetic intention' }],
 ]
+
+const INVALID_SEEDS = [
+  // Non-integer and non-finite (rejected since #1577).
+  1.5,
+  -0.25,
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  Number.NEGATIVE_INFINITY,
+  // Negative integers (newly rejected outside I Ching).
+  -1,
+  -42,
+  Number.MIN_SAFE_INTEGER,
+  // Integers beyond the safe range (newly rejected outside I Ching).
+  Number.MAX_SAFE_INTEGER + 1,
+  2 ** 64,
+  1e21,
+]
+
+const VALID_SEEDS = [0, -0, 1, 42, 0xffffffff, Number.MAX_SAFE_INTEGER]
 
 async function errorFor(
   engine: ConsciousnessEngine,
@@ -40,14 +61,8 @@ async function errorFor(
 
 describe('seed validation', () => {
   for (const [id, engine, parameters] of ENGINES) {
-    it(`${id} rejects non-integer and non-finite seeds with INVALID_SEED`, async () => {
-      for (const seed of [
-        1.5,
-        -0.25,
-        Number.NaN,
-        Number.POSITIVE_INFINITY,
-        Number.NEGATIVE_INFINITY,
-      ]) {
+    it(`${id} rejects seeds that are not nonnegative safe integers with INVALID_SEED`, async () => {
+      for (const seed of INVALID_SEEDS) {
         const error = await errorFor(engine, parameters, seed)
         expect(error).toBeInstanceOf(EngineValidationError)
         expect((error as EngineValidationError).code).toBe('INVALID_SEED')
@@ -56,14 +71,52 @@ describe('seed validation', () => {
     })
 
     it(`${id} still accepts integer seeds and an omitted seed`, async () => {
-      for (const seed of [0, 42, 0xffffffff]) {
+      for (const seed of VALID_SEEDS) {
         expect(await errorFor(engine, parameters, seed)).toBeUndefined()
       }
       await engine.calculate({ consciousness_level: 0, parameters })
     })
   }
 
-  it('the sidecar answers a non-integer seed with 422 INVALID_SEED, not 500', async () => {
+  it('assertValidSeed accepts an omitted seed', () => {
+    expect(() => assertValidSeed(undefined)).not.toThrow()
+  })
+
+  it('every seeded engine agrees on which seeds are valid', async () => {
+    for (const seed of [...INVALID_SEEDS, ...VALID_SEEDS]) {
+      const verdicts = await Promise.all(
+        ENGINES.map(
+          async ([, engine, parameters]) =>
+            (await errorFor(engine, parameters, seed)) === undefined,
+        ),
+      )
+      expect(new Set(verdicts).size).toBe(1)
+    }
+  })
+
+  for (const seed of [1.5, -1, 2 ** 53]) {
+    it(`the sidecar answers seed ${seed} with 422 INVALID_SEED, not 500`, async () => {
+      const registry = new EngineRegistry()
+      registry.register(new TarotEngine())
+      const app = createServer(registry)
+
+      const response = await app.handle(
+        new Request('http://localhost/engines/tarot/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ consciousness_level: 0, parameters: {}, seed }),
+        }),
+      )
+
+      expect(response.status).toBe(422)
+      expect(await response.json()).toMatchObject({
+        error_code: 'INVALID_SEED',
+        details: { field: 'seed' },
+      })
+    })
+  }
+
+  it('the sidecar rejects an over-range JSON integer that would round to a safe-looking value', async () => {
     const registry = new EngineRegistry()
     registry.register(new TarotEngine())
     const app = createServer(registry)
@@ -72,7 +125,8 @@ describe('seed validation', () => {
       new Request('http://localhost/engines/tarot/calculate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ consciousness_level: 0, parameters: {}, seed: 1.5 }),
+        // 9007199254740993 parses to 9007199254740992 before validation runs.
+        body: '{"consciousness_level":0,"parameters":{},"seed":9007199254740993}',
       }),
     )
 

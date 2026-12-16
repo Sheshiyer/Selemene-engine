@@ -83,14 +83,24 @@ export function getDefaultSeed(): number {
 }
 
 /**
- * Reject a caller-supplied seed SeededRandom cannot use. BigInt() throws a
- * RangeError for non-integer and non-finite numbers, which would otherwise
- * surface as a 500; this makes it the same INVALID_SEED validation error
- * I Ching reports. An omitted seed is fine (callers fall back to
- * getDefaultSeed()).
+ * The one seed rule every seeded engine shares: an omitted seed is fine
+ * (callers fall back to getDefaultSeed()), otherwise it must be a
+ * nonnegative safe integer.
+ *
+ * - Non-integer and non-finite numbers would make BigInt() throw a RangeError
+ *   inside SeededRandom, surfacing as a 500.
+ * - Negative integers would be silently wrapped modulo 2^64 by SeededRandom,
+ *   so -1 quietly meant 18446744073709551615.
+ * - Integers above Number.MAX_SAFE_INTEGER have already lost precision by the
+ *   time JSON parsing hands them over, so neighbouring seeds such as 2^53 and
+ *   2^53 + 1 collapse into the same reading.
+ *
+ * All of these fail with INVALID_SEED, which the sidecar answers with 422.
  */
-export function assertIntegerSeed(seed: number | undefined): void {
-  if (seed !== undefined && !Number.isInteger(seed)) {
-    throw new EngineValidationError('Seed must be an integer.', 'INVALID_SEED', { field: 'seed' })
+export function assertValidSeed(seed: number | undefined): void {
+  if (seed !== undefined && (!Number.isSafeInteger(seed) || seed < 0)) {
+    throw new EngineValidationError('Seed must be a nonnegative safe integer.', 'INVALID_SEED', {
+      field: 'seed',
+    })
   }
 }
