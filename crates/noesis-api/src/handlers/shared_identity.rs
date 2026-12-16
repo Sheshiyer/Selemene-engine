@@ -966,6 +966,21 @@ async fn browser_identity(
     s: &AppState,
     headers: &axum::http::HeaderMap,
 ) -> Result<CfIdentity, HandlerError> {
+    if crate::clerk::clerk_mode() {
+        let token = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| fail(StatusCode::UNAUTHORIZED, "VERIFIED_IDENTITY_REQUIRED"))?;
+        let validator = crate::clerk::validator()
+            .ok_or_else(|| fail(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_PROVIDER_UNAVAILABLE"))?;
+        return validator
+            .validate_session(token)
+            .await
+            .map_err(|_| fail(StatusCode::UNAUTHORIZED, "INVALID_IDENTITY_PROOF"));
+    }
     let assertion = headers
         .get("cf-access-jwt-assertion")
         .or_else(|| headers.get("cf-authorization"))
@@ -994,8 +1009,21 @@ fn email_page(challenge: &str, begin: bool) -> Result<Response, HandlerError> {
     } else {
         ("Confirm your new email","Sign in to the identity provider with your requested new email. Confirm only if you personally started this change in this browser.","complete")
     };
+    let clerk = crate::clerk::ClerkConfig::from_env();
+    let clerk_boot = clerk.as_ref().map(|config| {
+        let publishable = std::env::var("CLERK_PUBLISHABLE_KEY").unwrap_or_default();
+        format!(
+            r#"<script src="https://{}/npm/@clerk/clerk-js@5/dist/clerk.browser.js" crossorigin="anonymous"></script><script>window.NoesisClerk={{publishableKey:{:?}}};</script>"#,
+            config.frontend_api, publishable
+        )
+    }).unwrap_or_default();
+    let auth_header = if clerk.is_some() {
+        "const clerk=window.Clerk||new window.Clerk(window.NoesisClerk.publishableKey);await clerk.load();if(!clerk.session){await clerk.redirectToSignIn({redirectUrl:location.href});return}const token=await clerk.session.getToken();const headers={'Content-Type':'application/json',Authorization:'Bearer '+token,'X-Noesis-Clerk':'1'};"
+    } else {
+        "const headers={'Content-Type':'application/json'};"
+    };
     let page = format!(
-        r#"<!doctype html><meta charset="utf-8"><title>{title}</title><h1>{title}</h1><p>{instructions}</p><button id="confirm">Confirm</button><p id="result"></p><script>document.getElementById('confirm').onclick=async()=>{{const r=await fetch('/api/v1/account/email-links/{action}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{challenge:'{challenge}',confirm:true}})}});const v=await r.json();const out=document.getElementById('result');out.textContent=r.ok?(v.status==='browser_bound'?'Current account confirmed. Switch to the requested email at your identity provider, then use the verification link below.':'Email verified. Return to your app and sign in again.'):'Verification failed: '+(v.error?.code||v.code||r.status);if(r.ok&&v.verification_path){{const a=document.createElement('a');a.href=v.verification_path;a.textContent='Verify new email';out.appendChild(document.createElement('br'));out.appendChild(a);}}}};</script>"#
+        r#"<!doctype html><meta charset="utf-8"><title>{title}</title>{clerk_boot}<h1>{title}</h1><p>{instructions}</p><button id="confirm">Confirm</button><p id="result"></p><script>document.getElementById('confirm').onclick=async()=>{{{auth_header}const r=await fetch('/api/v1/account/email-links/{action}',{{method:'POST',headers,body:JSON.stringify({{challenge:'{challenge}',confirm:true}})}});const v=await r.json();const out=document.getElementById('result');out.textContent=r.ok?(v.status==='browser_bound'?'Current account confirmed. Switch to the requested email at your identity provider, then use the verification link below.':'Email verified. Return to your app and sign in again.'):'Verification failed: '+(v.error?.code||v.code||r.status);if(r.ok&&v.verification_path){{const a=document.createElement('a');a.href=v.verification_path;a.textContent='Verify new email';out.appendChild(document.createElement('br'));out.appendChild(a);}}}};</script>"#
     );
     Ok(private(axum::response::Html(page).into_response()))
 }
