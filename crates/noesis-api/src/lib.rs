@@ -10,6 +10,7 @@ mod billing;
 mod biofield_client;
 mod capabilities;
 pub mod cf_access;
+pub mod clerk;
 mod config;
 pub mod desktop_auth;
 pub mod engine_requirements;
@@ -685,7 +686,7 @@ fn origin_is_allowed(
 ///
 /// Configuration:
 /// - Methods: GET, POST, PATCH, PUT, DELETE, OPTIONS
-/// - Headers: Content-Type, Authorization, X-API-Key
+/// - Headers: Content-Type, Authorization, X-API-Key, X-Noesis-Clerk
 /// - Credentials: true (for cookie/auth workflows)
 /// - Max Age: 3600 seconds (1 hour)
 fn create_cors_layer(allowed_origins: Vec<String>) -> CorsLayer {
@@ -731,6 +732,7 @@ fn create_cors_layer(allowed_origins: Vec<String>) -> CorsLayer {
             axum::http::header::CONTENT_TYPE,
             axum::http::header::AUTHORIZATION,
             axum::http::HeaderName::from_static("x-api-key"),
+            axum::http::HeaderName::from_static("x-noesis-clerk"),
         ])
         .allow_credentials(true)
         .max_age(Duration::from_secs(3600))
@@ -1228,7 +1230,17 @@ pub fn create_router(state: AppState, config: &ApiConfig) -> Router {
             middleware::auth_middleware,
         ))
         .merge(auth_routes)
-        .merge(desktop_token_routes);
+        .merge(desktop_token_routes)
+        .merge(
+            Router::new()
+                .route(
+                    "/private-objects/:store/*key",
+                    get(handlers::private_objects::get_object)
+                        .put(handlers::private_objects::put_object)
+                        .delete(handlers::private_objects::delete_object),
+                )
+                .layer(DefaultBodyLimit::max(32 * 1024 * 1024)),
+        );
     // NOTE: auth_routes (register, login, forgot-password, reset-password) are
     // intentionally merged AFTER the auth_middleware layer above, which means they are
     // NOT covered by that middleware. This is correct — they are public endpoints.
