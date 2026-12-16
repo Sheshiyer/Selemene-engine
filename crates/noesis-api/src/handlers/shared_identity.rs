@@ -916,6 +916,15 @@ mod tests {
         }
     }
     #[test]
+    fn clerk_email_page_sets_the_publishable_key_before_the_bundle_runs() {
+        let boot = clerk_email_boot("firm-goblin-4123.clerk.accounts.dev", "pk_test_fixture\"&");
+        let key_at = boot.find("data-clerk-publishable-key=").expect("publishable key attribute");
+        let script_at = boot.find("clerk.browser.js").expect("Clerk browser bundle");
+        assert!(key_at > script_at);
+        assert!(boot.contains("data-clerk-publishable-key=\"pk_test_fixture&quot;&amp;\""));
+        assert!(!boot.contains("new window.Clerk"));
+    }
+    #[test]
     fn rejects_authority_and_malformed_profiles() {
         for p in [
             json!({"email":"a@example.test"}),
@@ -1000,6 +1009,15 @@ async fn browser_identity(
         .map_err(|_| fail(StatusCode::UNAUTHORIZED, "INVALID_IDENTITY_PROOF"))?;
     Ok(identity)
 }
+fn clerk_email_boot(frontend_api: &str, publishable: &str) -> String {
+    let publishable = publishable
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;");
+    format!(
+        r#"<script src="https://{frontend_api}/npm/@clerk/clerk-js@5/dist/clerk.browser.js" data-clerk-publishable-key="{publishable}" crossorigin="anonymous"></script>"#
+    )
+}
 fn email_page(challenge: &str, begin: bool) -> Result<Response, HandlerError> {
     if !crate::desktop_auth::valid_code_challenge(challenge) {
         return Err(fail(StatusCode::BAD_REQUEST, "INVALID_EMAIL_CHALLENGE"));
@@ -1011,14 +1029,13 @@ fn email_page(challenge: &str, begin: bool) -> Result<Response, HandlerError> {
     };
     let clerk = crate::clerk::ClerkConfig::from_env();
     let clerk_boot = clerk.as_ref().map(|config| {
-        let publishable = std::env::var("CLERK_PUBLISHABLE_KEY").unwrap_or_default();
-        format!(
-            r#"<script src="https://{}/npm/@clerk/clerk-js@5/dist/clerk.browser.js" crossorigin="anonymous"></script><script>window.NoesisClerk={{publishableKey:{:?}}};</script>"#,
-            config.frontend_api, publishable
+        clerk_email_boot(
+            &config.frontend_api,
+            &std::env::var("CLERK_PUBLISHABLE_KEY").unwrap_or_default(),
         )
     }).unwrap_or_default();
     let auth_header = if clerk.is_some() {
-        "const clerk=window.Clerk||new window.Clerk(window.NoesisClerk.publishableKey);await clerk.load();if(!clerk.session){await clerk.redirectToSignIn({redirectUrl:location.href});return}const token=await clerk.session.getToken();const headers={'Content-Type':'application/json',Authorization:'Bearer '+token,'X-Noesis-Clerk':'1'};"
+        "const clerk=window.Clerk;await clerk.load();if(!clerk.session){await clerk.redirectToSignIn({redirectUrl:location.href});return}const token=await clerk.session.getToken();const headers={'Content-Type':'application/json',Authorization:'Bearer '+token,'X-Noesis-Clerk':'1'};"
     } else {
         "const headers={'Content-Type':'application/json'};"
     };

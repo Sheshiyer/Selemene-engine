@@ -686,7 +686,7 @@ fn origin_is_allowed(
 ///
 /// Configuration:
 /// - Methods: GET, POST, PATCH, PUT, DELETE, OPTIONS
-/// - Headers: Content-Type, Authorization, X-API-Key
+/// - Headers: Content-Type, Authorization, X-API-Key, X-Noesis-Clerk
 /// - Credentials: true (for cookie/auth workflows)
 /// - Max Age: 3600 seconds (1 hour)
 fn create_cors_layer(allowed_origins: Vec<String>) -> CorsLayer {
@@ -732,6 +732,7 @@ fn create_cors_layer(allowed_origins: Vec<String>) -> CorsLayer {
             axum::http::header::CONTENT_TYPE,
             axum::http::header::AUTHORIZATION,
             axum::http::HeaderName::from_static("x-api-key"),
+            axum::http::HeaderName::from_static("x-noesis-clerk"),
         ])
         .allow_credentials(true)
         .max_age(Duration::from_secs(3600))
