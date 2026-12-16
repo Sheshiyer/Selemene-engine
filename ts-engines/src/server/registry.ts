@@ -5,6 +5,15 @@ import type {
   EngineMetadata,
 } from '../types'
 
+const CAPABILITY_DISPLAY_NAMES = new Map([
+  ['enneagram', 'Enneagram'],
+  ['i-ching', 'I Ching'],
+  ['raaga', 'Raaga'],
+  ['sacred-geometry', 'Sacred Geometry'],
+  ['sigil-forge', 'Sigil Forge'],
+  ['tarot', 'Tarot'],
+])
+
 /**
  * Registry of all TypeScript consciousness engines
  * Engines register themselves here on startup
@@ -48,10 +57,10 @@ export class EngineRegistry {
       return {
         contract_version: 'v1',
         engine_id: meta.id,
-        display_name: meta.name,
+        display_name: CAPABILITY_DISPLAY_NAMES.get(meta.id) ?? meta.name,
         availability: availabilityByEngineId.get(meta.id) ?? 'declared',
         runtime_kind: 'typescript',
-        dependencies: [],
+        dependencies: ['typescript:bridge'],
         required_phase: meta.required_phase,
         implementation_version: meta.version,
       }

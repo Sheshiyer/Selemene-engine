@@ -167,13 +167,28 @@ describe('TS baseline registry', () => {
     expect(capabilitiesById.tarot).toEqual({
       contract_version: 'v1',
       engine_id: 'tarot',
-      display_name: 'Tarot Consciousness Engine',
+      display_name: 'Tarot',
       availability: 'available',
       runtime_kind: 'typescript',
-      dependencies: [],
+      dependencies: ['typescript:bridge'],
       required_phase: 0,
       implementation_version: '1.0.0',
     })
+    expect(
+      Object.fromEntries(
+        body.capabilities.map(({ engine_id, display_name }) => [engine_id, display_name]),
+      ),
+    ).toEqual({
+      enneagram: 'Enneagram',
+      'i-ching': 'I Ching',
+      raaga: 'Raaga',
+      'sacred-geometry': 'Sacred Geometry',
+      'sigil-forge': 'Sigil Forge',
+      tarot: 'Tarot',
+    })
+    for (const row of body.capabilities) {
+      expect(row.dependencies).toEqual(['typescript:bridge'])
+    }
     expect(body.capabilities.every((capability) => capability.runtime_kind === 'typescript')).toBe(
       true,
     )
@@ -188,5 +203,17 @@ describe('TS baseline registry', () => {
     expect(body.status).toBe('ready')
     expect(body.engines).toHaveLength(6)
     expect(body.failed_engines).toEqual([])
+    expect(body.engines).toContainEqual(
+      expect.objectContaining({
+        engine_id: 'i-ching',
+        implementation_version: '1.1.0',
+      }),
+    )
+    expect(body.engines).toContainEqual(
+      expect.objectContaining({
+        engine_id: 'sigil-forge',
+        implementation_version: '2.0.0',
+      }),
+    )
   })
 })

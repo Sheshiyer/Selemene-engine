@@ -36,7 +36,7 @@ async function runSelfCheck(engineRegistry: EngineRegistry): Promise<EngineHealt
 
         const result = await engine.selfCheck()
         return {
-          engine_id: result.engine_id || engineId,
+          engine_id: engineId,
           healthy: result.healthy,
           detail: result.detail,
           latency_ms: result.latency_ms ?? Date.now() - startedAt,
@@ -114,7 +114,10 @@ export function createServer(engineRegistry: EngineRegistry = registry) {
 
       return {
         status: failedEngines.length === 0 ? 'ready' : 'degraded',
-        engines,
+        engines: engines.map((engine) => ({
+          ...engine,
+          implementation_version: engineRegistry.get(engine.engine_id)?.metadata().version,
+        })),
         failed_engines: failedEngines,
       }
     })
