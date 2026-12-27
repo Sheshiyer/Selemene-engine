@@ -168,8 +168,6 @@ ts-engines
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://jaeger:4317` | OpenTelemetry endpoint |
-| `OTEL_SERVICE_NAME` | `noesis-api` | Service name for tracing |
 | `LOG_FORMAT` | `json` | Log format (json, pretty) |
 | `ENABLE_METRICS` | `true` | Enable Prometheus metrics |
 

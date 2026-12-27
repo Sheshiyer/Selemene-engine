@@ -5,7 +5,6 @@
 Selemene Engine supports comprehensive observability through:
 - **Prometheus** - Metrics collection
 - **Grafana** - Dashboards and visualization
-- **Jaeger** - Distributed tracing
 - **Loki** - Log aggregation
 
 Observability protects the reliability of reflective outputs by making latency, failure, and degradation visible early.
@@ -21,7 +20,6 @@ docker-compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 # Access dashboards
 # Grafana: http://localhost:3000 (admin/admin)
 # Prometheus: http://localhost:9090
-# Jaeger: http://localhost:16686
 ```
 
 ---
@@ -203,40 +201,6 @@ groups:
 
 ---
 
-## Jaeger Tracing
-
-### Trace Configuration
-
-```bash
-# Environment variables for tracing
-OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
-OTEL_SERVICE_NAME=noesis-api
-OTEL_TRACES_SAMPLER=parentbased_traceidratio
-OTEL_TRACES_SAMPLER_ARG=0.1  # Sample 10% of traces
-```
-
-### Traced Operations
-
-- HTTP request handling
-- Engine calculations
-- Cache operations
-- TypeScript bridge calls
-- Database queries
-- Workflow orchestration
-
-### Trace Attributes
-
-| Attribute | Description |
-|-----------|-------------|
-| `engine.id` | Engine identifier |
-| `engine.calculation_type` | Type of calculation |
-| `cache.hit` | Whether cache was hit |
-| `cache.layer` | Cache layer (L1/L2/L3) |
-| `workflow.id` | Workflow identifier |
-| `workflow.engines` | Engines in workflow |
-
----
-
 ## Loki Logging
 
 ### Log Configuration
@@ -312,15 +276,6 @@ services:
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-
-  jaeger:
-    image: jaegertracing/all-in-one:1.47
-    ports:
-      - "16686:16686"  # UI
-      - "4317:4317"    # OTLP gRPC
-      - "4318:4318"    # OTLP HTTP
-    environment:
-      - COLLECTOR_OTLP_ENABLED=true
 
   loki:
     image: grafana/loki:2.8.0
@@ -422,16 +377,6 @@ docker-compose logs grafana
 
 # Verify data source
 curl http://localhost:3000/api/datasources
-```
-
-### Missing Traces
-
-```bash
-# Check Jaeger connectivity
-curl http://localhost:16686/api/services
-
-# Verify OTLP endpoint
-curl http://localhost:4318/v1/traces
 ```
 
 ---

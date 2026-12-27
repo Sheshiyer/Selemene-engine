@@ -129,7 +129,7 @@ export default function ObservabilityPage() {
   return (
     <PageShell
       title="Observability Stack"
-      summary="Prometheus, Alertmanager, Grafana, Loki, and Jaeger status with active alert feed."
+      summary="Prometheus, Alertmanager, Grafana, and Loki status with active alert feed."
       actions={
         <ActionRail label="Observability actions">
           <label>
@@ -173,7 +173,7 @@ export default function ObservabilityPage() {
         <StatePanel
           variant="loading"
           title="Loading observability stack status"
-          description="Resolving Prometheus, Alertmanager, Grafana, Loki, Jaeger connectivity, and active alerts."
+          description="Resolving Prometheus, Alertmanager, Grafana, Loki connectivity, and active alerts."
         />
       ) : (
         <>
@@ -194,7 +194,7 @@ export default function ObservabilityPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(["prometheus", "alertmanager", "grafana", "loki", "jaeger"] as const).map(
+                  {(["prometheus", "alertmanager", "grafana", "loki"] as const).map(
                     (name) => {
                       const service = summary?.[name];
                       return (

@@ -144,7 +144,7 @@ impl WorkflowExecutor {
     /// Execute multiple engines in parallel, each within its own child span.
     ///
     /// Each span carries `engine_id`, `duration_ms`, and `status`
-    /// (success | failure) so Jaeger can render a per-engine timing breakdown.
+    /// (success | failure) so a trace viewer can render a per-engine timing breakdown.
     async fn execute_engines_parallel(
         &self,
         engine_ids: &[String],

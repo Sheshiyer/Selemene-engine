@@ -249,7 +249,6 @@ print(agent.run("List the available Noesis engines."))
 |--------|----------|--------|
 | CLI generator | `bridges/cli/` | TypeScript, OpenAI + Claude JSON files |
 | LangChain/CrewAI | `bridges/langchain/` | Python StructuredTool |
-| Universal tool server | `bridges/universal-tool-server/` | MCP-compatible FastAPI |
 | **Hermes (this)** | `bridges/hermes/` | OpenAI function calling + XML |
 | OpenClaw | `docs/api/OPENCLAW_INTEGRATION.md` | skill-based |
 

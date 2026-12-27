@@ -290,70 +290,10 @@ fn bench_scaling(c: &mut Criterion) {
     group.finish();
 }
 
-// ---------------------------------------------------------------------------
-// Benchmark: Cache Performance
-// ---------------------------------------------------------------------------
-
-fn bench_cache(c: &mut Criterion) {
-    use noesis_orchestrator::{WorkflowCache, WorkflowCacheKey};
-
-    let runtime = Runtime::new().unwrap();
-    let cache = WorkflowCache::new(10000);
-
-    // Pre-populate cache
-    runtime.block_on(async {
-        for i in 0..1000 {
-            let key = WorkflowCacheKey::new("test", i, "v1");
-            let result = noesis_core::WorkflowResult {
-                workflow_id: "test".to_string(),
-                engine_outputs: HashMap::new(),
-                synthesis: None,
-                total_time_ms: 100.0,
-                timestamp: Utc::now(),
-            };
-            cache.set(key, result, Duration::from_secs(3600)).await;
-        }
-    });
-
-    let mut group = c.benchmark_group("cache");
-
-    group.bench_function("cache_hit", |b| {
-        let key = WorkflowCacheKey::new("test", 500, "v1");
-        b.iter(|| runtime.block_on(async { black_box(cache.get(&key).await) }))
-    });
-
-    group.bench_function("cache_miss", |b| {
-        let key = WorkflowCacheKey::new("test", 99999, "v1");
-        b.iter(|| runtime.block_on(async { black_box(cache.get(&key).await) }))
-    });
-
-    group.bench_function("cache_set", |b| {
-        let mut counter = 10000u64;
-        b.iter(|| {
-            counter += 1;
-            let key = WorkflowCacheKey::new("bench", counter, "v1");
-            let result = noesis_core::WorkflowResult {
-                workflow_id: "bench".to_string(),
-                engine_outputs: HashMap::new(),
-                synthesis: None,
-                total_time_ms: 100.0,
-                timestamp: Utc::now(),
-            };
-            runtime.block_on(async {
-                let _ = cache.set(key, result, Duration::from_secs(60)).await;
-                black_box(())
-            })
-        })
-    });
-
-    group.finish();
-}
-
 criterion_group!(
     benches,
     bench_full_spectrum,
     bench_individual_workflows,
     bench_scaling,
-    bench_cache,
 );
 criterion_main!(benches);

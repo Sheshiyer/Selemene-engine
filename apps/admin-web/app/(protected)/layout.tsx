@@ -82,7 +82,7 @@ const ROUTE_META: Record<string, { eyebrow: string; title: string; summary: stri
     summary: "Subscription state, webhook ingest, plan catalog, and reconcile drift across the Dodo Payments integration."
   },
   "/bridge": { eyebrow: "Connectivity", title: "Bridge Health", summary: "Sidecar readiness, circuit breaker states, and external bridge connectivity across all service boundaries." },
-  "/observability": { eyebrow: "Monitoring", title: "Observability Stack", summary: "Prometheus, Alertmanager, Grafana, Loki, and Jaeger status with active alert feed." },
+  "/observability": { eyebrow: "Monitoring", title: "Observability Stack", summary: "Prometheus, Alertmanager, Grafana, and Loki status with active alert feed." },
   "/skills": { eyebrow: "Ecosystem", title: "Skills & Pipelines", summary: "Skill cluster health, CodeGraph index, witness pipeline status, and bridge deployment posture." },
   "/witness-dyad": { eyebrow: "Interpretation", title: "Witness Dyad Executions", summary: "Browse LLM-powered and rule-based dyad interpretations with full pillar text and metadata." },
   "/living-readings": { eyebrow: "Living Archive", title: "Living Readings", summary: "Review imported readings with owner, subject, relationship, source, evidence, and editorial provenance." },

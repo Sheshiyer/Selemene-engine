@@ -90,9 +90,7 @@ services:
       ENABLE_METRICS: ${ENABLE_METRICS:-true}
       ENABLE_WITNESS: ${ENABLE_WITNESS:-true}
 
-      # Observability / OpenTelemetry
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4317}
-      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-noesis-api}
+      # Logging
       LOG_FORMAT: ${LOG_FORMAT:-json}
 
       # Vedic engines run as native Rust against bundled Swiss Ephemeris —

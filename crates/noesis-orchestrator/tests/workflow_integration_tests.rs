@@ -14,8 +14,7 @@ use noesis_core::{
 };
 use noesis_orchestrator::{
     ConsciousnessEngine, EngineCategory, FullSpectrumConfig, FullSpectrumResult,
-    FullSpectrumSynthesizer, FullSpectrumWorkflow, WorkflowCache, WorkflowCacheKey,
-    WorkflowOrchestrator, WorkflowTtl,
+    FullSpectrumSynthesizer, FullSpectrumWorkflow, WorkflowOrchestrator,
 };
 use serde_json::json;
 use std::collections::HashMap;
@@ -566,76 +565,6 @@ async fn test_phase_access_control() {
     assert!(result.engine_outputs.contains_key("numerology"));
     assert!(result.engine_outputs.contains_key("human-design"));
     assert!(!result.engine_outputs.contains_key("vimshottari"));
-}
-
-// ---------------------------------------------------------------------------
-// Workflow Caching Tests
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn test_workflow_cache_basic() {
-    let cache = WorkflowCache::new(100);
-    let key = WorkflowCacheKey::new("birth-blueprint", 12345, "v1");
-
-    let result = noesis_core::WorkflowResult {
-        workflow_id: "birth-blueprint".to_string(),
-        engine_outputs: HashMap::new(),
-        synthesis: None,
-        total_time_ms: 100.0,
-        timestamp: Utc::now(),
-    };
-
-    cache
-        .set(key.clone(), result.clone(), Duration::from_secs(60))
-        .await;
-
-    let cached = cache.get(&key).await;
-    assert!(cached.is_some());
-    assert_eq!(cached.unwrap().workflow_id, "birth-blueprint");
-}
-
-#[tokio::test]
-async fn test_workflow_cache_ttl() {
-    assert_eq!(WorkflowTtl::Natal.duration(), Duration::from_secs(86400));
-    assert_eq!(WorkflowTtl::Temporal.duration(), Duration::from_secs(3600));
-    assert_eq!(WorkflowTtl::Archetypal.duration(), Duration::from_secs(900));
-    assert_eq!(
-        WorkflowTtl::FullSpectrum.duration(),
-        Duration::from_secs(3600)
-    );
-}
-
-#[tokio::test]
-async fn test_workflow_cache_invalidation() {
-    let cache = WorkflowCache::new(100);
-
-    let key1 = WorkflowCacheKey::new("birth-blueprint", 111, "v1");
-    let key2 = WorkflowCacheKey::new("birth-blueprint", 222, "v1");
-    let key3 = WorkflowCacheKey::new("daily-practice", 333, "v1");
-
-    let result = noesis_core::WorkflowResult {
-        workflow_id: "test".to_string(),
-        engine_outputs: HashMap::new(),
-        synthesis: None,
-        total_time_ms: 100.0,
-        timestamp: Utc::now(),
-    };
-
-    cache
-        .set(key1.clone(), result.clone(), Duration::from_secs(60))
-        .await;
-    cache
-        .set(key2.clone(), result.clone(), Duration::from_secs(60))
-        .await;
-    cache
-        .set(key3.clone(), result.clone(), Duration::from_secs(60))
-        .await;
-
-    cache.invalidate_workflow("birth-blueprint").await;
-
-    assert!(cache.get(&key1).await.is_none());
-    assert!(cache.get(&key2).await.is_none());
-    assert!(cache.get(&key3).await.is_some());
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 {
-  "workspace_crate_count": 27,
+  "workspace_crate_count": 26,
   "packages": [
     {
       "name": "engine-biofield",
@@ -211,13 +211,6 @@
         "engine-panchanga",
         "engine-transits",
         "engine-vimshottari"
-      ]
-    },
-    {
-      "name": "noesis-western-api",
-      "version": "3.3.1",
-      "dependencies": [
-        "noesis-core"
       ]
     },
     {
