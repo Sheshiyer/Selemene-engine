@@ -31,7 +31,7 @@ use crate::landscape::{
 };
 use crate::models::{
     Contributor, ContributorId, ContributorProvenance, ContributorStatus, DailyDecisionIndex,
-    Declaration, FinancialBiosensorResult, ProvenanceBlock, FORMULA_VERSION,
+    Declaration, FinancialBiosensorResult, ProvenanceBlock, SourceProvenance, FORMULA_VERSION,
 };
 use crate::reflection::decision_ownership_reflection;
 use crate::witness::generate_witness_prompt;
@@ -62,17 +62,35 @@ impl FinancialBiosensorEngine {
         Self { sources }
     }
 
-    /// Run one source and reduce it to `(result, engine_version)`.
+    /// Run one source and reduce it to `(result, engine_version)`, plus what
+    /// the source said about its own run.
     ///
     /// A source that fails is an absence, not a failure of this engine: the
     /// composite renormalizes over what could be read and names what could not.
     async fn read(
         engine: &Arc<dyn ConsciousnessEngine>,
         input: EngineInput,
-    ) -> Option<(Value, String)> {
+    ) -> (Option<(Value, String)>, SourceProvenance) {
+        let engine_id = engine.engine_id().to_string();
         match engine.calculate(input).await {
-            Ok(output) => Some((output.result, output.metadata.engine_version)),
-            Err(_) => None,
+            Ok(output) => (
+                Some((output.result, output.metadata.engine_version)),
+                SourceProvenance {
+                    engine_id,
+                    available: true,
+                    backend: Some(output.metadata.backend),
+                    fallback_used: output.metadata.fallback_used,
+                },
+            ),
+            Err(_) => (
+                None,
+                SourceProvenance {
+                    engine_id,
+                    available: false,
+                    backend: None,
+                    fallback_used: false,
+                },
+            ),
         }
     }
 
@@ -118,7 +136,8 @@ impl ConsciousnessEngine for FinancialBiosensorEngine {
 
         // Human Design runs alone so its gates can be handed to gene-keys,
         // which then skips a second ephemeris pass.
-        let human_design = Self::read(&self.sources.human_design, input.clone()).await;
+        let (human_design, human_design_source) =
+            Self::read(&self.sources.human_design, input.clone()).await;
 
         let mut gene_keys_input = input.clone();
         if let Some(gates) = human_design.as_ref().and_then(|(r, _)| Self::hd_gates(r)) {
@@ -132,22 +151,32 @@ impl ConsciousnessEngine for FinancialBiosensorEngine {
             .options
             .insert("forecast_days".to_string(), json!(FORECAST_DAYS));
 
+        let mut sources = vec![human_design_source];
         let (gene_keys, vimshottari, transits, biorhythm) = {
-            let mut results = join_all(vec![
+            let mut readings = Vec::with_capacity(4);
+            for (reading, source) in join_all(vec![
                 Self::read(&self.sources.gene_keys, gene_keys_input),
                 Self::read(&self.sources.vimshottari, input.clone()),
                 Self::read(&self.sources.transits, input.clone()),
                 Self::read(&self.sources.biorhythm, biorhythm_input),
             ])
             .await
-            .into_iter();
+            {
+                readings.push(reading);
+                sources.push(source);
+            }
+            let mut readings = readings.into_iter();
             (
-                results.next().flatten(),
-                results.next().flatten(),
-                results.next().flatten(),
-                results.next().flatten(),
+                readings.next().flatten(),
+                readings.next().flatten(),
+                readings.next().flatten(),
+                readings.next().flatten(),
             )
         };
+
+        // A source that substituted something for its own computation, or
+        // that could not be read at all, makes this a degraded reading.
+        let fallback_used = sources.iter().any(|s| s.fallback_used || !s.available);
 
         let contributors: Vec<Contributor> = vec![
             hrv,
@@ -201,6 +230,8 @@ impl ConsciousnessEngine for FinancialBiosensorEngine {
                 .collect(),
             coverage: composite.coverage,
             ba_factor: ba_factor(hrv_present),
+            sources,
+            fallback_used,
         };
 
         let result = FinancialBiosensorResult {
@@ -249,8 +280,9 @@ impl ConsciousnessEngine for FinancialBiosensorEngine {
                 cached: false,
                 timestamp: Utc::now(),
                 engine_version: env!("CARGO_PKG_VERSION").to_string(),
-                // Composed from native contributors; absent ones lower coverage, not a fallback.
-                fallback_used: false,
+                // Set when any source engine fell back or was not available;
+                // `result.provenance.sources` says which.
+                fallback_used,
                 provider_id: None,
             },
         })
