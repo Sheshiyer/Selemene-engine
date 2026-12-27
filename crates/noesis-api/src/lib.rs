@@ -94,6 +94,7 @@ use workflow_parity::log_workflow_registry_parity;
         dependency_health_handler,
         status_handler,
         vedic_chart_handler,
+        vedic_lineage_handler,
         list_engines_handler,
         engine_capabilities_handler,
         calculate_handler,
@@ -220,6 +221,8 @@ use workflow_parity::log_workflow_registry_parity;
             WorkflowListResponse,
             WorkflowInfoResponse,
             VedicChartBundleResponseSchema,
+            VedicLineageRequestSchema,
+            VedicLineageResponseSchema,
             BirthBlueprintSynthesisSchema,
             DailyPracticeSynthesisSchema,
             DecisionSupportSynthesisSchema,
@@ -1175,6 +1178,7 @@ pub fn create_router(state: AppState, config: &ApiConfig) -> Router {
         )
         .route("/status", get(status_handler))
         .route("/charts/vedic", post(vedic_chart_handler))
+        .route("/charts/vedic-lineage", post(vedic_lineage_handler))
         .route("/engines", get(list_engines_handler))
         .route("/engines/capabilities", get(engine_capabilities_handler))
         .route("/engines/:engine_id/calculate", post(calculate_handler))
@@ -1449,6 +1453,39 @@ struct VedicChartBundleResponseSchema {
     d1: serde_json::Value,
     #[schema(value_type = Object)]
     d9: serde_json::Value,
+}
+
+#[derive(Deserialize)]
+struct VedicLineageRequest {
+    subjects: Vec<noesis_vedic_api::lineage::LineageSubjectInput>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct VedicLineageRequestSchema {
+    /// One or two subjects carrying derived sidereal longitudes only (zero raw birth data).
+    #[schema(value_type = Vec<Object>)]
+    subjects: Vec<serde_json::Value>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct VedicLineageResponseSchema {
+    schema: String,
+    source: String,
+    default_karaka_scheme: String,
+    #[schema(value_type = Object)]
+    dig_vs_kala_chakra: serde_json::Value,
+    #[schema(value_type = Vec<Object>)]
+    profiles: Vec<serde_json::Value>,
+    #[schema(value_type = Option<Object>)]
+    kala_chakra_synastry: Option<serde_json::Value>,
+    #[schema(value_type = Option<Vec<Object>>)]
+    cross_chart_arudhas: Option<Vec<serde_json::Value>>,
+    #[schema(value_type = Object)]
+    longevity_selector: serde_json::Value,
+    #[schema(value_type = Object)]
+    policy: serde_json::Value,
+    #[schema(value_type = Vec<Object>)]
+    citations: Vec<serde_json::Value>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -3152,6 +3189,118 @@ async fn vedic_chart_handler(
         d1: chart_result.0,
         d9: chart_result.1,
     }))
+}
+
+/// POST /api/v1/charts/vedic-lineage -- compute deterministic `noesis.vedic-lineage.v1`
+/// calculators for one subject or a two-subject synastry pair using derived sidereal longitudes.
+#[utoipa::path(
+    post,
+    path = "/api/v1/charts/vedic-lineage",
+    tag = "charts",
+    request_body = VedicLineageRequestSchema,
+    responses(
+        (status = 200, description = "Deterministic noesis.vedic-lineage.v1 profile or dyad bundle", body = VedicLineageResponseSchema),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 422, description = "Validation error", body = ErrorResponse),
+        (status = 429, description = "Rate limit exceeded", body = ErrorResponse),
+    ),
+    security(
+        ("bearer_auth" = []),
+        ("api_key" = [])
+    )
+)]
+async fn vedic_lineage_handler(
+    State(state): State<AppState>,
+    Json(req): Json<VedicLineageRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ErrorResponse>)> {
+    use noesis_vedic_api::lineage::{
+        canonical_lineage_citations, derive_lineage_bundle, derive_lineage_profile,
+        dig_vs_kala_overlay, KarakaScheme, LineagePolicy, LongevitySelectorSpec,
+        LINEAGE_SCHEMA_VERSION,
+    };
+
+    let metric_label = "chart:vedic-lineage";
+    let start = Instant::now();
+
+    let payload = match req.subjects.as_slice() {
+        [single] => match derive_lineage_profile(single) {
+            Ok(profile) => serde_json::json!({
+                "schema": LINEAGE_SCHEMA_VERSION,
+                "source": "local-computation",
+                "default_karaka_scheme": KarakaScheme::SevenGraha,
+                "dig_vs_kala_chakra": dig_vs_kala_overlay(),
+                "profiles": [profile],
+                "longevity_selector": LongevitySelectorSpec::default(),
+                "policy": LineagePolicy::default(),
+                "citations": canonical_lineage_citations(),
+            }),
+            Err(err) => {
+                state.metrics.record_engine_calculation_with_status(
+                    metric_label,
+                    "failure",
+                    start.elapsed().as_secs_f64(),
+                );
+                state
+                    .metrics
+                    .record_engine_calculation_error(metric_label, "validation_error");
+                return Err(ErrorMapper::response(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "VALIDATION_ERROR",
+                    err.to_string(),
+                    None,
+                ));
+            }
+        },
+        [subject_a, subject_b] => match derive_lineage_bundle(subject_a, subject_b) {
+            Ok(bundle) => serde_json::to_value(bundle).map_err(|err| {
+                ErrorMapper::response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "SERIALIZATION_ERROR",
+                    err.to_string(),
+                    None,
+                )
+            })?,
+            Err(err) => {
+                state.metrics.record_engine_calculation_with_status(
+                    metric_label,
+                    "failure",
+                    start.elapsed().as_secs_f64(),
+                );
+                state
+                    .metrics
+                    .record_engine_calculation_error(metric_label, "validation_error");
+                return Err(ErrorMapper::response(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "VALIDATION_ERROR",
+                    err.to_string(),
+                    None,
+                ));
+            }
+        },
+        _ => {
+            state.metrics.record_engine_calculation_with_status(
+                metric_label,
+                "failure",
+                start.elapsed().as_secs_f64(),
+            );
+            state
+                .metrics
+                .record_engine_calculation_error(metric_label, "validation_error");
+            return Err(ErrorMapper::response(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "VALIDATION_ERROR",
+                "vedic-lineage requires 1 or 2 subjects with derived sidereal longitudes",
+                None,
+            ));
+        }
+    };
+
+    state.metrics.record_engine_calculation_with_status(
+        metric_label,
+        "success",
+        start.elapsed().as_secs_f64(),
+    );
+    Ok(Json(payload))
 }
 
 /// Free-tier monthly engine-call cap. Paid tiers are gated server-side by
