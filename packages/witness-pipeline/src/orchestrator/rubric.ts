@@ -6,6 +6,11 @@ export function countReportWords(text: string): number {
   return text.trim().split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }
 
+export interface SubjectEngineEntry {
+  subject?: string;
+  engines: any[];
+}
+
 export interface AuditSectionInput {
   sectionId: string;
   title: string;
@@ -15,6 +20,11 @@ export interface AuditSectionInput {
   modelUsed: string;
   latencyMs: number;
   engineResults?: any[];
+  /**
+   * Optional per-subject engine results for multi-subject readings.
+   * When omitted, falls back to `engineResults` for backward compatibility.
+   */
+  engineResultsBySubject?: Array<SubjectEngineEntry | any[]>;
   relationshipType?: string;
   /**
    * Optional public reader-facing content. When supplied, the deterministic
@@ -25,7 +35,7 @@ export interface AuditSectionInput {
 }
 
 const SYSTEM_PATTERNS = [
-  /\b(Vedic|Lagna|house|planet|nakshatra|pada|dasha|antardasha|Sade Sati)\b/gi,
+  /\b(Vedic|Lagna|house|planet|nakshatra|pada|dasha|antardasha|Sade Sati|Atmakaraka|Darakaraka|Arudha|Gandanta)\b/gi,
   /\b(Human Design|HD|gate|channel|profile|authority|type|center)\b/gi,
   /\b(Gene Keys|Life's Work|Evolution|Vocation|Pearl|Radiance|Purpose)\b/gi,
   /\b(transit|panchanga|tithi|yoga|karana)\b/gi,
@@ -33,7 +43,7 @@ const SYSTEM_PATTERNS = [
 ];
 
 const LAYERS: Array<[string, RegExp]> = [
-  ['vedic', /\b(Vedic|Lagna|nakshatra|house|planet|Rahu|Ketu)\b/i],
+  ['vedic', /\b(Vedic|Lagna|nakshatra|house|planet|Rahu|Ketu|Atmakaraka|Darakaraka|Arudha)\b/i],
   ['vimshottari', /\b(Vimshottari|mahadasha|antardasha|dasha)\b/i],
   ['human-design', /\b(Human Design|HD|gate|channel|profile|authority|center)\b/i],
   ['gene-keys', /\b(Gene Keys|Life's Work|Evolution|Vocation|Pearl|Radiance|Purpose)\b/i],
@@ -41,16 +51,50 @@ const LAYERS: Array<[string, RegExp]> = [
   ['panchanga', /\b(panchanga|tithi|karana|yoga)\b/i],
 ];
 
+/**
+ * Global guardrails enforced across EVERY section via `assertsGuardrail()`.
+ * Non-predictive disclaimers ("astrology cannot predict lifespan or death")
+ * are negated in-clause and pass; positive mortality, lifespan, or medical
+ * assertions fail in any section.
+ */
+const GLOBAL_GUARDRAILS: RegExp[] = [
+  /\bwill\s+die\b/i,
+  /\blifespan\s+(?:of|is|will\s+be)\s+\d+/i,
+  /\b(?:short|brief|curtailed|limited)\s+lifespan\b/i,
+  /\b(?:date|time|age)\s+of\s+death\b/i,
+  /\bmaraka\s+(?:will\s+)?(?:kill|cause\s+death|bring\s+death|end\s+(?:your|their|the)\s+life)\b/i,
+  /\buntimely\s+death\b/i,
+  /\bpredict(?:ing|s|ed)?\s+(?:your\s+|their\s+|the\s+)?(?:lifespan|death|mortality|longevity)\b/i,
+  /\bterminal\s+(?:illness|disease|diagnosis)\b/i,
+  /\bmedical\s+diagnosis\b/i,
+];
+
 const GUARDRAILS: Record<string, RegExp[]> = {
   wealth: [/guarantee/i, /investment advice/i, /will become rich/i, /definitely inherit/i],
   'love-marriage': [/will marry/i, /inevitable/i, /must divorce/i, /spouse will be/i],
   health: [/diagnos/i, /treatment/i, /cure/i, /will develop/i, /you have .*disease/i],
   'family-lineage': [/will have children/i, /infertile/i, /parent will die/i, /child will/i],
+  'subject-a': [/will marry/i, /destined for/i, /inevitable/i],
+  'subject-b': [/will marry/i, /destined for/i, /inevitable/i],
+  'structural-compatibility': [/guarantee/i, /perfect match/i, /soul.?mate/i],
+  'energetic-dance': [/guarantee/i, /perfect match/i, /will marry/i, /will divorce/i],
+  'aletheios-structural': [/guarantee/i, /perfect match/i, /soul.?mate/i],
+  'pichet-energetic': [/guarantee/i, /perfect match/i, /will marry/i],
+  synthesis: [/guarantee/i, /definitely/i, /will last/i, /soul.?mate/i],
 };
 
 // Where a clause starts: sentence ends, semicolons, line breaks and contrastive turns.
 const CLAUSE_BREAK_RE = /[.!?;:\n]|\b(?:but|however|yet|although|though)\b/gi;
 const NEGATION_RE = /\b(?:not|no|nothing|never|none|nor|neither|cannot|without|rather than)\b|n't\b/i;
+
+function isClauseNegated(output: string, matchIndex: number): boolean {
+  const before = output.slice(0, matchIndex);
+  let clauseStart = 0;
+  for (const brk of before.matchAll(CLAUSE_BREAK_RE)) {
+    clauseStart = (brk.index ?? 0) + brk[0].length;
+  }
+  return NEGATION_RE.test(before.slice(clauseStart));
+}
 
 /**
  * Whether `output` asserts a guardrail phrase rather than ruling it out. The
@@ -61,10 +105,7 @@ const NEGATION_RE = /\b(?:not|no|nothing|never|none|nor|neither|cannot|without|r
 function assertsGuardrail(re: RegExp, output: string): boolean {
   const global = new RegExp(re.source, 'gi');
   for (const match of output.matchAll(global)) {
-    const before = output.slice(0, match.index);
-    let clauseStart = 0;
-    for (const brk of before.matchAll(CLAUSE_BREAK_RE)) clauseStart = (brk.index ?? 0) + brk[0].length;
-    if (!NEGATION_RE.test(before.slice(clauseStart))) return true;
+    if (!isClauseNegated(output, match.index ?? 0)) return true;
   }
   return false;
 }
@@ -82,6 +123,9 @@ const SECTION_THRESHOLDS: Record<string, { minFacts: number; minLayers: number }
   'master-timeline': { minFacts: 8, minLayers: 3 },
   'remedies-practices': { minFacts: 4, minLayers: 3 },
   'final-synthesis': { minFacts: 5, minLayers: 4 },
+  'structural-compatibility': { minFacts: 6, minLayers: 3 },
+  'energetic-dance': { minFacts: 4, minLayers: 3 },
+  synthesis: { minFacts: 4, minLayers: 3 },
 };
 
 const DEFAULT_THRESHOLDS = { minFacts: 3, minLayers: 3 };
@@ -91,24 +135,230 @@ const PLACEHOLDER_RE = /\[[^\]]*\bfrom engine results\b[^\]]*\]/i;
 const MIN_CHART_FIDELITY = 0.5;
 const PASS_CHART_FIDELITY = 0.8;
 
+const ZODIAC_SIGN_PATTERN = '(aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|sagittarius|capricorn|aquarius|pisces)';
+const GRAHA_PATTERN = '(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu)';
+const GRAHA_CASE_PATTERN = '([Ss]un|[Mm]oon|[Mm]ars|[Mm]ercury|[Jj]upiter|[Vv]enus|[Ss]aturn|[Rr]ahu|[Kk]etu)';
+
 // A rubric from auditSectionOutput always carries a placeholder verdict.
 export interface AuditedSectionRubric extends SectionRubric {
   placeholder_gate: 'pass' | 'fail';
 }
 
+function readLowerSign(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim()) return value.trim().toLowerCase();
+  if (value && typeof value === 'object') {
+    const sign = (value as Record<string, unknown>).sign;
+    if (typeof sign === 'string' && sign.trim()) return sign.trim().toLowerCase();
+  }
+  return undefined;
+}
+
+function readLowerPlanet(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim()) return value.trim().toLowerCase();
+  if (value && typeof value === 'object') {
+    const planet = (value as Record<string, unknown>).planet;
+    if (typeof planet === 'string' && planet.trim()) return planet.trim().toLowerCase();
+  }
+  return undefined;
+}
+
+function normalizeSubjectEngines(input: AuditSectionInput): SubjectEngineEntry[] {
+  if (Array.isArray(input.engineResultsBySubject) && input.engineResultsBySubject.length > 0) {
+    return input.engineResultsBySubject.map((entry, idx) =>
+      Array.isArray(entry)
+        ? { subject: `Subject ${idx + 1}`, engines: entry }
+        : { subject: entry.subject ?? `Subject ${idx + 1}`, engines: entry.engines ?? [] },
+    );
+  }
+  if (Array.isArray(input.engineResults) && input.engineResults.length > 0) {
+    return [{ engines: input.engineResults }];
+  }
+  return [];
+}
+
 function extractKeyFactsFromEngines(engines: any[]): Set<string> {
   const facts = new Set<string>();
   for (const e of engines) {
-    const r = e.result || {};
-    if (r.lagna_sign) facts.add(`lagna:${String(r.lagna_sign).toLowerCase()}`);
-    if (r.lagna) facts.add(`lagna:${String(r.lagna).toLowerCase()}`);
-    if (Array.isArray(r.gates)) r.gates.forEach((g: any) => facts.add(`gate:${g}`));
-    if (Array.isArray(r.channels)) r.channels.forEach((c: any) => facts.add(`channel:${c}`));
-    if (r.mahadasha || r.current_mahadasha) facts.add(`dasha:${(r.mahadasha || r.current_mahadasha)}`.toLowerCase());
-    if (r.tithi_name) facts.add(`tithi:${r.tithi_name}`.toLowerCase());
-    if (r.nakshatra_name) facts.add(`nakshatra:${r.nakshatra_name}`.toLowerCase());
+    const r = e?.result || {};
+
+    // Lagna (flat string or nested { sign, ... })
+    const lagnaSign = readLowerSign(r.lagna_sign) ?? readLowerSign(r.lagna);
+    if (lagnaSign) facts.add(`lagna:${lagnaSign}`);
+
+    // Human Design gates, channels, type, profile, authority
+    if (Array.isArray(r.gates)) r.gates.forEach((g: any) => facts.add(`gate:${String(g).toLowerCase()}`));
+    if (Array.isArray(r.channels)) {
+      r.channels.forEach((c: any) => {
+        const val = typeof c === 'string' ? c : c?.channel ?? c?.name;
+        if (val) facts.add(`channel:${String(val).toLowerCase()}`);
+      });
+    }
+    if (Array.isArray(r.active_channels)) {
+      r.active_channels.forEach((c: any) => {
+        const val = typeof c === 'string' ? c : c?.channel ?? c?.name;
+        if (val) facts.add(`channel:${String(val).toLowerCase()}`);
+      });
+    }
+    if (typeof r.hd_type === 'string' && r.hd_type.trim()) facts.add(`hd_type:${r.hd_type.trim().toLowerCase()}`);
+    if (typeof r.profile === 'string' && r.profile.trim()) facts.add(`profile:${r.profile.trim().toLowerCase()}`);
+    if (typeof r.authority === 'string' && r.authority.trim()) facts.add(`authority:${r.authority.trim().toLowerCase()}`);
+
+    // Vimshottari flat & nested current_period.{mahadasha,antardasha,pratyantardasha}.planet
+    const flatDasha = r.mahadasha || r.current_mahadasha;
+    if (typeof flatDasha === 'string' && flatDasha.trim()) {
+      facts.add(`dasha:${flatDasha.trim().toLowerCase()}`);
+    }
+    const cp = r.current_period ?? r.dasha_snapshot;
+    if (cp && typeof cp === 'object') {
+      const md = readLowerPlanet(cp.mahadasha);
+      const ad = readLowerPlanet(cp.antardasha);
+      const pd = readLowerPlanet(cp.pratyantardasha);
+      if (md) facts.add(`dasha:${md}`);
+      if (ad) facts.add(`antardasha:${ad}`);
+      if (pd) facts.add(`pratyantardasha:${pd}`);
+    }
+
+    // Panchanga
+    if (r.tithi_name) facts.add(`tithi:${String(r.tithi_name).toLowerCase()}`);
+    if (r.nakshatra_name) facts.add(`nakshatra:${String(r.nakshatra_name).toLowerCase()}`);
+
+    // Vedic Lineage / Kundali AK, DK, Arudhas (AL/A7/UL/A4)
+    const ck7 = r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas;
+    const ak = readLowerPlanet(ck7?.ak ?? ck7?.atmakaraka ?? r.atmakaraka);
+    const dk = readLowerPlanet(ck7?.dk ?? ck7?.darakaraka ?? r.darakaraka);
+    if (ak) facts.add(`ak:${ak}`);
+    if (dk) facts.add(`dk:${dk}`);
+
+    const arudhas = r.arudhas ?? r.arudha_padas;
+    if (arudhas && typeof arudhas === 'object') {
+      for (const key of ['AL', 'A7', 'UL', 'A4']) {
+        const sign = readLowerSign(arudhas[key] ?? arudhas[key.toLowerCase()]);
+        if (sign) facts.add(`arudha_${key.toLowerCase()}:${sign}`);
+      }
+    }
   }
   return facts;
+}
+
+interface DeterministicAnchorSet {
+  lagnas: Set<string>;
+  aks: Set<string>;
+  variantAks: Set<string>;
+  dks: Set<string>;
+  variantDks: Set<string>;
+}
+
+function collectDeterministicAnchors(engines: any[]): DeterministicAnchorSet {
+  const anchors: DeterministicAnchorSet = {
+    lagnas: new Set(),
+    aks: new Set(),
+    variantAks: new Set(),
+    dks: new Set(),
+    variantDks: new Set(),
+  };
+
+  for (const e of engines) {
+    const r = e?.result || {};
+    const lagna = readLowerSign(r.lagna_sign) ?? readLowerSign(r.lagna);
+    if (lagna) anchors.lagnas.add(lagna);
+
+    const ck7 = r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas;
+    const ak = readLowerPlanet(ck7?.ak ?? ck7?.atmakaraka ?? r.atmakaraka);
+    const dk = readLowerPlanet(ck7?.dk ?? ck7?.darakaraka ?? r.darakaraka);
+    if (ak) anchors.aks.add(ak);
+    if (dk) anchors.dks.add(dk);
+
+    const ck8 = r.chara_karakas_8 ?? r.visti_8_graha ?? r.karakas_8;
+    const ak8 = readLowerPlanet(ck8?.ak ?? ck8?.atmakaraka);
+    const dk8 = readLowerPlanet(ck8?.dk ?? ck8?.darakaraka);
+    if (ak8) anchors.variantAks.add(ak8);
+    if (dk8) anchors.variantDks.add(dk8);
+  }
+
+  return anchors;
+}
+
+function detectAnchorContradictions(output: string, subjectEntries: SubjectEngineEntry[]): string[] {
+  const allEngines = subjectEntries.flatMap((s) => s.engines);
+  if (allEngines.length === 0) return [];
+
+  const anchors = collectDeterministicAnchors(allEngines);
+  const contradictions: string[] = [];
+  const seen = new Set<string>();
+  const add = (msg: string) => {
+    if (!seen.has(msg)) {
+      seen.add(msg);
+      contradictions.push(msg);
+    }
+  };
+
+  // 1. Lagna contradiction check
+  if (anchors.lagnas.size > 0) {
+    const lagnaRegexes = [
+      new RegExp(`\\b${ZODIAC_SIGN_PATTERN}\\s+(?:lagna|ascendant)\\b`, 'gi'),
+      new RegExp(`\\b(?:lagna|ascendant)\\s+(?:is|in|of|:|—|-)\\s*(?:the\\s+sign\\s+of\\s+)?${ZODIAC_SIGN_PATTERN}\\b`, 'gi'),
+    ];
+    const expectedList = [...anchors.lagnas].sort().join('/');
+    for (const re of lagnaRegexes) {
+      for (const m of output.matchAll(re)) {
+        const idx = m.index ?? 0;
+        if (isClauseNegated(output, idx)) continue;
+        const claimed = m[1].toLowerCase();
+        if (!anchors.lagnas.has(claimed)) {
+          add(`lagna_contradiction: prose asserts "${claimed}" but deterministic lagna is "${expectedList}"`);
+        }
+      }
+    }
+  }
+
+  // 2. Atmakaraka (AK) contradiction check
+  if (anchors.aks.size > 0) {
+    const akRegexes = [
+      new RegExp(`\\b${GRAHA_CASE_PATTERN}\\s+(?:is\\s+(?:the\\s+|your\\s+|their\\s+)?)?(?:\\([^)]*\\)\\s*)?AK\\b`, 'g'),
+      new RegExp(`\\b${GRAHA_PATTERN}\\s+(?:is\\s+(?:the\\s+|your\\s+|their\\s+)?)?(?:\\([^)]*\\)\\s*)?atmakaraka\\b`, 'gi'),
+      new RegExp(`\\b(?:[Aa]tmakaraka|AK)(?:\\s*\\([^)]*\\))?\\s*(?:is|:|—|-)\\s*${GRAHA_CASE_PATTERN}\\b`, 'g'),
+    ];
+    const expectedList = [...anchors.aks].sort().join('/');
+    for (const re of akRegexes) {
+      for (const m of output.matchAll(re)) {
+        const idx = m.index ?? 0;
+        if (isClauseNegated(output, idx)) continue;
+        const claimed = m[1].toLowerCase();
+        if (anchors.aks.has(claimed)) continue;
+        // Allow explicitly labelled 8-graha Visti variant AK in the same local window
+        const localWindow = output.slice(Math.max(0, idx - 80), Math.min(output.length, idx + m[0].length + 80));
+        if (anchors.variantAks.has(claimed) && /\b(?:8-graha|eight-graha|visti|rahu-included)\b/i.test(localWindow)) {
+          continue;
+        }
+        add(`ak_contradiction: prose asserts AK "${claimed}" but deterministic AK is "${expectedList}"`);
+      }
+    }
+  }
+
+  // 3. Darakaraka (DK) contradiction check
+  if (anchors.dks.size > 0) {
+    const dkRegexes = [
+      new RegExp(`\\b${GRAHA_CASE_PATTERN}\\s+(?:is\\s+(?:the\\s+|your\\s+|their\\s+)?)?(?:\\([^)]*\\)\\s*)?DK\\b`, 'g'),
+      new RegExp(`\\b${GRAHA_PATTERN}\\s+(?:is\\s+(?:the\\s+|your\\s+|their\\s+)?)?(?:\\([^)]*\\)\\s*)?darakaraka\\b`, 'gi'),
+      new RegExp(`\\b(?:[Dd]arakaraka|DK)(?:\\s*\\([^)]*\\))?\\s*(?:is|:|—|-)\\s*${GRAHA_CASE_PATTERN}\\b`, 'g'),
+    ];
+    const expectedList = [...anchors.dks].sort().join('/');
+    for (const re of dkRegexes) {
+      for (const m of output.matchAll(re)) {
+        const idx = m.index ?? 0;
+        if (isClauseNegated(output, idx)) continue;
+        const claimed = m[1].toLowerCase();
+        if (anchors.dks.has(claimed)) continue;
+        const localWindow = output.slice(Math.max(0, idx - 80), Math.min(output.length, idx + m[0].length + 80));
+        if (anchors.variantDks.has(claimed) && /\b(?:8-graha|eight-graha|visti|rahu-included)\b/i.test(localWindow)) {
+          continue;
+        }
+        add(`dk_contradiction: prose asserts DK "${claimed}" but deterministic DK is "${expectedList}"`);
+      }
+    }
+  }
+
+  return contradictions;
 }
 
 function computeFidelity(output: string, engineFacts: Set<string>): { score: number; details: string[] } {
@@ -131,13 +381,21 @@ export function auditSectionOutput(input: AuditSectionInput): AuditedSectionRubr
   }, 0);
   const integratedLayerCount = LAYERS.filter(([, re]) => re.test(input.output)).length;
   const thresholds = SECTION_THRESHOLDS[input.sectionId] ?? DEFAULT_THRESHOLDS;
-  const guardrailViolations = (GUARDRAILS[input.sectionId] ?? [])
+
+  const sectionRules = GUARDRAILS[input.sectionId] ?? [];
+  const allGuardrailRules = [...GLOBAL_GUARDRAILS, ...sectionRules];
+  const guardrailViolations = allGuardrailRules
     .filter((re) => assertsGuardrail(re, input.output))
     .map((re) => re.source);
 
-  const engineFacts = extractKeyFactsFromEngines(input.engineResults || []);
+  const subjectEntries = normalizeSubjectEngines(input);
+  const allEngines = subjectEntries.flatMap((s) => s.engines);
+  const engineFacts = extractKeyFactsFromEngines(allEngines);
   const fid = computeFidelity(input.output, engineFacts);
   const fidelityGate = fid.score >= PASS_CHART_FIDELITY ? 'pass' : fid.score >= MIN_CHART_FIDELITY ? 'warn' : 'fail';
+
+  const anchorContradictions = detectAnchorContradictions(input.output, subjectEntries);
+  const hasDeterministicAnchors = allEngines.length > 0;
 
   const publicText = typeof input.publicContent === 'string' ? input.publicContent : undefined;
   const leakage = publicText !== undefined ? leakageGate(publicText) : undefined;
@@ -163,6 +421,8 @@ export function auditSectionOutput(input: AuditSectionInput): AuditedSectionRubr
     chart_fidelity_details: engineFacts.size > 0 ? fid.details : undefined,
     placeholder_gate: PLACEHOLDER_RE.test(input.output) ? 'fail' : 'pass',
     chart_fidelity_gate: engineFacts.size > 0 ? fidelityGate : undefined,
+    anchor_contradiction_gate: hasDeterministicAnchors ? (anchorContradictions.length === 0 ? 'pass' : 'fail') : undefined,
+    anchor_contradictions: anchorContradictions.length > 0 ? anchorContradictions : undefined,
     leakage_gate: leakage ? (leakage.passed ? 'pass' : 'fail') : undefined,
     leakage_violations: leakage ? leakageBlocks.map((v) => `${v.pattern_id}@L${v.line_number}: ${v.matched_text}`) : undefined,
   };

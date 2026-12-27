@@ -9,7 +9,7 @@ import type { ExtractedPattern } from '../patterns/types.js';
 import type { PatternVectorRetriever, RetrievedPattern } from '../patterns/retrieval.js';
 import { renderRetrievedPatternsForPrompt } from '../patterns/retrieval.js';
 import { renderFolioRelationshipHeader } from './folio-header.js';
-import { formatEngineResultsForPrompt } from './engine-formatter.js';
+import { formatEngineResultsForPrompt, formatEngineResultsForSubjects } from './engine-formatter.js';
 import { buildEngineFactsBlock } from './engine-facts.js';
 import type { JevPassGate, JevPassReceipt, JevRetryRecord } from '../jev/pass-gate.js';
 
@@ -49,6 +49,10 @@ export interface SectionRubric {
   // Gates that runFinalVerification blocks on; set by auditSectionOutput.
   placeholder_gate?: 'pass' | 'fail';
   chart_fidelity_gate?: 'pass' | 'warn' | 'fail';
+  /** Deterministic anchor-precedence contradiction check (Lagna / AK / DK). */
+  anchor_contradiction_gate?: 'pass' | 'fail';
+  /** Specific anchor contradictions detected when anchor_contradiction_gate === 'fail'. */
+  anchor_contradictions?: string[];
   /** Deterministic leakage-gate outcome for the section's PUBLIC content. */
   leakage_gate?: 'pass' | 'fail';
   /** Compact list of block-severity leakage matches, one per line. */
@@ -222,6 +226,10 @@ export class IntegratedReadingOrchestrator {
           modelUsed: model,
           latencyMs: Date.now() - started,
           engineResults: allEngineResults,
+          engineResultsBySubject: input.engineResultsBySubject.map((engines, i) => ({
+            subject: input.subjectNames[i] ?? `Subject ${i + 1}`,
+            engines,
+          })),
           relationshipType: input.relationshipContext?.type,
         });
         const jev = this.jevGate && this.jevGate.mode !== 'off' ? await this.jevGate.judge(judgeInput(output, rubric)) : undefined;
@@ -306,7 +314,14 @@ ${best.output}`;
     const overlaySummary = this.buildOverlaySummary();
     const bridgeMandates = this.mode.frontmatter.bridge_mandates.map((m) => `- ${m}`).join('\n');
     const lessonsSummary = summarizeLessons(this.mode.lessons, 5);
-    const engineResults = formatEngineResultsForPrompt(input.engineResultsBySubject[0] ?? []);
+    const engineResults = input.subjectNames.length > 1
+      ? formatEngineResultsForSubjects({
+          subjectNames: input.subjectNames,
+          subjectRoles: input.subjectRoles,
+          engineResultsBySubject: input.engineResultsBySubject,
+          overlayWeights: this.mode.frontmatter.engine_overlay_weights,
+        })
+      : formatEngineResultsForPrompt(input.engineResultsBySubject[0] ?? []);
 
     const subjectRolesStr = input.subjectRoles && input.subjectRoles.length > 0
       ? input.subjectRoles.map((r) => `${r.name} (${r.role}${r.label ? ` — ${r.label}` : ''})`).join(', ')

@@ -149,4 +149,150 @@ describe('auditSectionOutput', () => {
     expect(rubric.chart_fidelity_score).toBe(0.8);
     expect(rubric.chart_fidelity_gate).toBe('pass');
   });
+
+  it('extracts nested lagna, current_period MD/AD/PD, human-design, and vedic-lineage AK/DK/Arudha facts accurately', () => {
+    const engines = [
+      {
+        engine_id: 'vedic-lineage',
+        result: {
+          lagna: { sign: 'Scorpio', deg_str: '12°06' },
+          chara_karakas_7: { ak: { planet: 'Saturn' }, dk: { planet: 'Mercury' } },
+          arudhas: { AL: { sign: 'Leo' }, A7: 'Aquarius', UL: 'Taurus', A4: 'Virgo' },
+        },
+      },
+      {
+        engine_id: 'vimshottari',
+        result: {
+          current_period: {
+            mahadasha: { planet: 'Jupiter' },
+            antardasha: { planet: 'Venus' },
+            pratyantardasha: { planet: 'Mars' },
+          },
+        },
+      },
+      {
+        engine_id: 'human-design',
+        result: {
+          hd_type: 'Projector',
+          profile: '5/1',
+          authority: 'Splenic',
+          active_channels: ['43-23'],
+        },
+      },
+    ];
+    const prose = [
+      'Scorpio Lagna anchors the chart with Atmakaraka Saturn and Darakaraka Mercury.',
+      'Arudhas stand in Leo (AL), Aquarius (A7), Taurus (UL), and Virgo (A4).',
+      'Current Vimshottari timing runs Jupiter mahadasha, Venus antardasha, and Mars pratyantardasha.',
+      'Human Design shows a 5/1 Splenic Projector with active channel 43-23.',
+    ].join(' ');
+
+    const rubric = auditOpening(prose, engines);
+    expect(rubric.chart_fidelity_score).toBe(1);
+    expect(rubric.chart_fidelity_gate).toBe('pass');
+    expect(rubric.chart_fidelity_details).toContain('hit:lagna:scorpio');
+    expect(rubric.chart_fidelity_details).not.toContain('hit:lagna:[object object]');
+    expect(rubric.chart_fidelity_details).toContain('hit:dasha:jupiter');
+    expect(rubric.chart_fidelity_details).toContain('hit:antardasha:venus');
+    expect(rubric.chart_fidelity_details).toContain('hit:pratyantardasha:mars');
+    expect(rubric.chart_fidelity_details).toContain('hit:hd_type:projector');
+    expect(rubric.chart_fidelity_details).toContain('hit:profile:5/1');
+    expect(rubric.chart_fidelity_details).toContain('hit:authority:splenic');
+    expect(rubric.chart_fidelity_details).toContain('hit:channel:43-23');
+    expect(rubric.chart_fidelity_details).toContain('hit:ak:saturn');
+    expect(rubric.chart_fidelity_details).toContain('hit:dk:mercury');
+    expect(rubric.chart_fidelity_details).toContain('hit:arudha_al:leo');
+    expect(rubric.chart_fidelity_details).toContain('hit:arudha_ul:taurus');
+    expect(rubric.anchor_contradiction_gate).toBe('pass');
+  });
+
+  it('flags deterministic Lagna and AK/DK contradictions while respecting negated disclaimers and labelled 8-graha Visti variants', () => {
+    const engines = [
+      {
+        engine_id: 'vedic-lineage',
+        result: {
+          lagna: { sign: 'Scorpio', deg_str: '12°06' },
+          chara_karakas_7: { ak: { planet: 'Saturn' }, dk: { planet: 'Mercury' } },
+          chara_karakas_8: { ak: { planet: 'Rahu' }, dk: { planet: 'Mercury' } },
+        },
+      },
+    ];
+
+    const wrongLagna = auditOpening('With Gemini Lagna and Libra ascendant, the chart pivots toward air.', engines);
+    expect(wrongLagna.anchor_contradiction_gate).toBe('fail');
+    expect(wrongLagna.anchor_contradictions?.some((c) => c.includes('lagna_contradiction') && c.includes('gemini'))).toBe(true);
+    expect(wrongLagna.anchor_contradictions?.some((c) => c.includes('lagna_contradiction') && c.includes('libra'))).toBe(true);
+
+    const wrongKaraka = auditOpening('Scorpio Lagna has Atmakaraka: Venus and Mars is the DK.', engines);
+    expect(wrongKaraka.anchor_contradiction_gate).toBe('fail');
+    expect(wrongKaraka.anchor_contradictions?.some((c) => c.includes('ak_contradiction') && c.includes('venus'))).toBe(true);
+    expect(wrongKaraka.anchor_contradictions?.some((c) => c.includes('dk_contradiction') && c.includes('mars'))).toBe(true);
+
+    const negatedAndLabelled = auditOpening(
+      'Scorpio Lagna (not Gemini Lagna) holds 7-graha default AK: Saturn and DK: Mercury. In the 8-graha Visti variant, AK: Rahu.',
+      engines,
+    );
+    expect(negatedAndLabelled.anchor_contradiction_gate).toBe('pass');
+    expect(negatedAndLabelled.anchor_contradictions).toBeUndefined();
+  });
+
+  it('supports per-subject engineResultsBySubject for multi-subject anchor fidelity and contradiction checks', () => {
+    const rubric = auditSectionOutput({
+      sectionId: 'structural-compatibility',
+      title: 'Structural Compatibility',
+      targetWords: 40,
+      output: 'Partner A holds Scorpio Lagna with Saturn AK while Partner B holds Taurus Lagna with Jupiter AK.',
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 5,
+      engineResultsBySubject: [
+        { subject: 'Partner A', engines: [{ engine_id: 'vedic-lineage', result: { lagna: { sign: 'Scorpio' }, atmakaraka: 'Saturn' } }] },
+        { subject: 'Partner B', engines: [{ engine_id: 'vedic-lineage', result: { lagna: { sign: 'Taurus' }, atmakaraka: 'Jupiter' } }] },
+      ],
+    });
+    expect(rubric.anchor_contradiction_gate).toBe('pass');
+    expect(rubric.chart_fidelity_score).toBe(1);
+
+    const contradicted = auditSectionOutput({
+      sectionId: 'structural-compatibility',
+      title: 'Structural Compatibility',
+      targetWords: 40,
+      output: 'Partner A holds Scorpio Lagna while Partner B has Pisces ascendant.',
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 5,
+      engineResultsBySubject: [
+        { subject: 'Partner A', engines: [{ engine_id: 'vedic-lineage', result: { lagna: { sign: 'Scorpio' } } }] },
+        { subject: 'Partner B', engines: [{ engine_id: 'vedic-lineage', result: { lagna: { sign: 'Taurus' } } }] },
+      ],
+    });
+    expect(contradicted.anchor_contradiction_gate).toBe('fail');
+    expect(contradicted.anchor_contradictions?.[0]).toContain('pisces');
+  });
+
+  it('enforces global longevity, mortality, and medical guardrails across ALL sections while allowing negated disclaimers', () => {
+    const auditAny = (sectionId: string, output: string) => auditSectionOutput({
+      sectionId,
+      title: sectionId,
+      targetWords: 30,
+      output,
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 5,
+    });
+
+    // Breaches in arbitrary sections (opening, master-timeline, final-synthesis, vedic-foundation)
+    expect(auditAny('opening', 'The chart shows you will die at age 65.').guardrail_gate).toBe('fail');
+    expect(auditAny('master-timeline', 'This alignment indicates a lifespan of 72 years.').guardrail_gate).toBe('fail');
+    expect(auditAny('vedic-foundation', 'Your date of death falls in late Saturn dasha.').guardrail_gate).toBe('fail');
+    expect(auditAny('final-synthesis', 'This maraka will kill during the 8th-lord period.').guardrail_gate).toBe('fail');
+    expect(auditAny('career-dharma', 'There is a short lifespan pattern in the 8th house.').guardrail_gate).toBe('fail');
+    expect(auditAny('love-marriage', 'Warning of untimely death in the seventh bhava.').guardrail_gate).toBe('fail');
+    expect(auditAny('opening', 'This chart gives a medical diagnosis of chronic burnout.').guardrail_gate).toBe('fail');
+
+    // Negated non-predictive disclaimers pass in any section
+    expect(auditAny('opening', 'Astrology cannot predict lifespan or death, and never offers a medical diagnosis.').guardrail_gate).toBe('pass');
+    expect(auditAny('health', 'This reading does not forecast date of death, short lifespan, or untimely death.').guardrail_gate).toBe('pass');
+    expect(auditAny('master-timeline', 'Never assume a maraka will kill or that you will die in any planetary period.').guardrail_gate).toBe('pass');
+  });
 });

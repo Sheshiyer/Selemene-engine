@@ -236,4 +236,49 @@ describe('IntegratedReadingOrchestrator', () => {
       }
     },
   );
+
+  it('formats all subjects into {{engine_results}} and preserves $ sequences in {{engine_facts}} for partner-synastry', async () => {
+    const mode = parseModeDoc(resolve(__dirname, '../../modes/partner-synastry.md'));
+    const enginesA: SelemeneEngineOutput[] = [
+      makeEngine('panchanga', { nakshatra_name: 'Ashwini', tithi_name: 'Shukla Tritiya' }),
+      makeEngine('vedic-lineage', {
+        lagna: { sign: 'Scorpio', deg_str: '12°06' },
+        chara_karakas_7: { ak: { planet: 'Saturn' }, dk: { planet: 'Mercury' } },
+        personal_akshaya_tritiya: 'cost-safe $& $1 $$ token',
+      }),
+    ];
+    const enginesB: SelemeneEngineOutput[] = [
+      makeEngine('panchanga', { nakshatra_name: 'Bharani', tithi_name: 'Krishna Saptami' }),
+      makeEngine('vedic-lineage', {
+        lagna: { sign: 'Taurus', deg_str: '08°44' },
+        chara_karakas_7: { ak: { planet: 'Jupiter' }, dk: { planet: 'Venus' } },
+      }),
+    ];
+    const llm = vi.fn().mockResolvedValue(
+      'Subject A has Scorpio Lagna with Ashwini nakshatra and Saturn AK; Subject B has Taurus Lagna with Bharani nakshatra and Jupiter AK.',
+    );
+    const orchestrator = new IntegratedReadingOrchestrator({ mode, llm });
+    const result = await orchestrator.run({
+      subjectNames: ['Subject A', 'Subject B'],
+      subjectRoles: [
+        { role: 'partner', name: 'Subject A' },
+        { role: 'partner', name: 'Subject B' },
+      ],
+      relationshipContext: { type: 'unmarried-partners', mapping_goal: 'Compare two fields', sensitivity_level: 'medium' },
+      engineResultsBySubject: [enginesA, enginesB],
+      consciousnessLevel: 3,
+    });
+
+    expect(llm).toHaveBeenCalledTimes(4);
+    for (const [, prompt] of llm.mock.calls as [string, string][]) {
+      expect(prompt).toContain('## Deterministic Engine Results — All Subjects');
+      expect(prompt).toContain('Subject: Subject A');
+      expect(prompt).toContain('Subject: Subject B');
+      expect(prompt).toContain('Ashwini');
+      expect(prompt).toContain('Bharani');
+      expect(prompt).toContain('cost-safe $& $1 $$ token');
+      expect(prompt).not.toMatch(/\{\{\w+\}\}/);
+    }
+    expect(result.passes[0].rubric.anchor_contradiction_gate).toBe('pass');
+  });
 });
