@@ -52,6 +52,6 @@ pub mod witness;
 pub use engine::{FinancialBiosensorEngine, SourceEngines, ENGINE_ID, ENGINE_NAME, REQUIRED_PHASE};
 pub use models::{
     Contributor, ContributorId, ContributorProvenance, ContributorStatus, Convergence,
-    DailyDecisionIndex, Declaration, FinancialBiosensorResult, ProvenanceBlock, Sufficiency,
-    AUTHORSHIP_STATEMENT, CLAIM_MODE, FORMULA_VERSION, HOUSE_MODEL_STATEMENT,
+    DailyDecisionIndex, Declaration, FinancialBiosensorResult, ProvenanceBlock, SourceProvenance,
+    Sufficiency, AUTHORSHIP_STATEMENT, CLAIM_MODE, FORMULA_VERSION, HOUSE_MODEL_STATEMENT,
 };

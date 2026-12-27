@@ -422,7 +422,7 @@ pub(crate) async fn run_daily(
         } else {
             let started = std::time::Instant::now();
             let calendar = CalendarDay { date, timezone: FIELD_TIMEZONE.to_string() };
-            let (dyad, available) = interpret_grounded(
+            let (dyad, available, model_failure) = interpret_grounded(
                 state,
                 user,
                 is_api_key,
@@ -441,6 +441,13 @@ pub(crate) async fn run_daily(
                 skipped.push(MissingPart {
                     part: WITNESS_ID.into(),
                     reason: format!("witness ran without {}; not stored, retried on the next refresh", lacking.join(", ")),
+                });
+            } else if let Some(reason) = model_failure {
+                // The model was reached and did not finish, so `dyad` is the
+                // rule-based stand-in. Storing it would mark the day complete.
+                skipped.push(MissingPart {
+                    part: WITNESS_ID.into(),
+                    reason: format!("witness model did not finish ({reason}); not stored, retried on the next refresh"),
                 });
             } else if !blank.is_empty() {
                 skipped.push(MissingPart {
@@ -479,9 +486,11 @@ fn missing_grounding(available: &[String]) -> Vec<&'static str> {
     WITNESS_GROUNDING.into_iter().filter(|e| !available.iter().any(|a| a == e)).collect()
 }
 
-/// The witness fields that came back blank. A failed or malformed LLM synthesis
-/// returns both pillars with an empty synthesis and question; storing that would
-/// mark the day complete and stop later refreshes from retrying it.
+/// The witness fields that came back blank. A synthesis reply without the expected
+/// fields leaves the synthesis or the question empty; storing that would mark the
+/// day complete and stop later refreshes from retrying it. A synthesis call that
+/// failed outright does not reach this check blank: `interpret_grounded` returns the
+/// rule-based dyad for it and reports the failure, which is refused before this.
 fn blank_witness_fields(dyad: &WitnessInterpretResponse) -> Vec<&'static str> {
     [
         ("aletheios", &dyad.aletheios),
@@ -887,7 +896,7 @@ mod tests {
             llm_powered: true,
         };
         assert!(blank_witness_fields(&whole).is_empty());
-        // What interpret_with_llm returns when its synthesis call fails.
+        // What a synthesis reply without the expected fields leaves behind.
         let unsynthesised = WitnessInterpretResponse {
             synthesis: String::new(),
             witness_question: " ".into(),

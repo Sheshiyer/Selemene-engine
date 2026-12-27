@@ -139,6 +139,8 @@ pnpm --filter @noesis/witness-pipeline exec tsx scripts/dyad-synastry-runner.ts 
 
 Or invoke `runDyadSynastry()` programmatically with two subjects' engine results and an optional `noesis.vedic-lineage.v1` bundle. Every pass formats all subjects into `{{engine_results}}` and `{{engine_facts}}`, validates per-subject deterministic anchors, and writes a verified source pack with zero raw birth data.
 
+Without `--live` the prose comes from a stub LLM, not a model. The run is then labelled `llm_mode: "stub"` in `dyad-result.json` and in the source-pack `manifest.json`, and final verification fails with the blocker `llm:stub` (exit code 1). `scripts/solo-l0-runner.ts` labels `new-l0-result.json` and its manifest the same way. Only a `--live` run can verify. `scripts/batch-research-loop.ts` runs the solo runner without `--live` unless it is given `--live` itself, and counts those runs as `stub`: not passed, not failed, and not an error.
+
 ## Vedic Lineage Fetcher (`fetchVedicLineage`)
 
 Fetch canonical `noesis.vedic-lineage.v1` profiles or dyad bundles from `POST /api/v1/charts/vedic-lineage` using derived sidereal longitudes only (zero raw birth data):

@@ -6,6 +6,7 @@ import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import type { SelemeneEngineOutput } from '../index.js';
 import type { ReportLevel } from '../modes/types.js';
+import type { LlmMode } from '../orchestrator/final-verification.js';
 
 export interface SourcePackInput {
   personId: string;
@@ -16,6 +17,8 @@ export interface SourcePackInput {
   deterministicOnly?: boolean;
   patternLearning?: { extracted: number; upserted: number; skipped: number };
   reportLevel?: ReportLevel;
+  /** What produced `readingMarkdown`; recorded in the manifest as `llm_mode`. */
+  llmMode?: LlmMode;
 }
 
 export interface SourcePack {
@@ -27,6 +30,8 @@ export interface SourcePack {
     reading_length: number;
     engines: string[];
     report_level?: ReportLevel;
+    /** `stub` marks filler prose from a stub LLM: not a reading. */
+    llm_mode?: LlmMode;
     quality: { facts_count: number; gate_status: string; pattern_learning?: { extracted: number; upserted: number; skipped: number } };
   };
   reflectionQuestions: string[];
@@ -81,6 +86,7 @@ export async function createSourcePack(input: SourcePackInput): Promise<SourcePa
     reading_length: input.readingMarkdown.length,
     engines: input.engineResults.map((e) => e.engine_id),
     report_level: input.reportLevel ?? 'L3',
+    ...(input.llmMode ? { llm_mode: input.llmMode } : {}),
     quality,
   };
 

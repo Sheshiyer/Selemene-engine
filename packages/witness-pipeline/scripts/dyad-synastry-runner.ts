@@ -5,6 +5,9 @@
  * results plus optional `noesis.vedic-lineage.v1` anchors. Emits zero raw birth
  * data and verifies every pass through `runFinalVerification`.
  *
+ * Without `--live` the prose is stub filler: the result and the source-pack
+ * manifest say `llm_mode: "stub"` and final verification fails with `llm:stub`.
+ *
  * Usage:
  *   tsx scripts/dyad-synastry-runner.ts <input.json> <output-dir> [--live]
  */
@@ -19,6 +22,7 @@ import {
   type FinalVerificationResult,
   type JevPassGate,
   type LlmCall,
+  type LlmMode,
   type PassResult,
   type RegisterBand,
   type ReportLevel,
@@ -56,6 +60,8 @@ export interface DyadSynastryRunInput {
   outputDir?: string;
   /** Custom LLM call; overrides `--live` / stub selection when supplied. */
   llm?: LlmCall;
+  /** What a supplied `llm` is. Left out, a supplied `llm` is recorded as `stub`. */
+  llmMode?: LlmMode;
   /** Use live OmniRoute/multi-llm gateway when true and `llm` is not provided. */
   live?: boolean;
   /** Optional Jev pass gate. */
@@ -69,6 +75,8 @@ export interface DyadSynastryRunResult {
   mode: string;
   reportLevel: ReportLevel;
   subjectNames: [string, string];
+  /** What produced the prose: `live` model output or `stub` filler. */
+  llmMode: LlmMode;
   register: RegisterBand;
   relationshipHeader?: string;
   passes: PassResult[];
@@ -239,6 +247,8 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
     ?? (input.live
       ? createLlmCall({ temperature: 0.7, timeout_ms: 180_000 })
       : createDyadStubLlm(subjectNames, engineResultsBySubject));
+  // Anything not declared live is recorded as stub, so unlabelled text cannot pass as a reading.
+  const llmMode: LlmMode = input.llm ? (input.llmMode ?? 'stub') : input.live ? 'live' : 'stub';
 
   const orchestrator = new IntegratedReadingOrchestrator({
     mode,
@@ -256,7 +266,7 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
     language: input.language,
   });
 
-  const verification = runFinalVerification({ passes: out.passes });
+  const verification = runFinalVerification({ passes: out.passes, llmMode });
   const reportLevel: ReportLevel = mode.frontmatter.report_level ?? 'L2';
 
   let sourcePack: SourcePack | undefined;
@@ -270,6 +280,7 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
       outputDir: sourcePackDir,
       reportLevel,
       language: input.language,
+      llmMode,
     });
     await fs.writeFile(join(input.outputDir, 'reading.md'), out.assembled, 'utf8');
     await fs.writeFile(
@@ -278,6 +289,7 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
         {
           pair_id: input.pairId,
           mode: out.mode,
+          llm_mode: llmMode,
           report_level: reportLevel,
           subject_names: subjectNames,
           register: out.register,
@@ -296,6 +308,7 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
     mode: out.mode,
     reportLevel,
     subjectNames,
+    llmMode,
     register: out.register,
     relationshipHeader: out.relationship_header,
     passes: out.passes,
@@ -317,6 +330,7 @@ async function main(): Promise<void> {
   console.log(JSON.stringify({
     pairId: result.pairId,
     mode: result.mode,
+    llmMode: result.llmMode,
     passes: result.passes.length,
     verification: result.verification,
     sourcePackDir: result.sourcePack?.outputDir,

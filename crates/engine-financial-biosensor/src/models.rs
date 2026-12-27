@@ -218,6 +218,20 @@ pub struct ContributorProvenance {
     pub weight_effective: f64,
 }
 
+/// What one source engine reported about its own run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceProvenance {
+    pub engine_id: String,
+    /// `false` when the call failed: the contributor it feeds is absent and
+    /// the remaining weights were renormalized.
+    pub available: bool,
+    /// The source's own `metadata.backend`. `None` when it was not available.
+    pub backend: Option<String>,
+    /// The source's own `metadata.fallback_used`, for example the Moshier
+    /// ephemeris standing in for the Swiss Ephemeris files.
+    pub fallback_used: bool,
+}
+
 /// The three-lock gate, as data.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProvenanceBlock {
@@ -232,6 +246,14 @@ pub struct ProvenanceBlock {
     /// Declared multiplier applied to confidence when the biometric leg is
     /// unsampled: `1.0` when present, `0.8` when absent.
     pub ba_factor: f64,
+    /// One entry per source engine, in call order. Empty only in payloads
+    /// written before this field existed.
+    #[serde(default)]
+    pub sources: Vec<SourceProvenance>,
+    /// True when any source engine reported a fallback or was not available.
+    /// The envelope's `metadata.fallback_used` carries the same value.
+    #[serde(default)]
+    pub fallback_used: bool,
 }
 
 // ---------------------------------------------------------------------------

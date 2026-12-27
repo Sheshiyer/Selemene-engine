@@ -24,6 +24,7 @@ pub const MOCK_VERSION: &str = "3.3.1-mock";
 pub struct MockEngine {
     id: String,
     payload: Option<Value>,
+    fallback_used: bool,
 }
 
 impl MockEngine {
@@ -31,6 +32,16 @@ impl MockEngine {
         Arc::new(Self {
             id: id.to_string(),
             payload: Some(payload),
+            fallback_used: false,
+        })
+    }
+
+    /// A source that answers but reports a fallback of its own.
+    pub fn with_fallback(id: &str, payload: Value) -> Arc<dyn ConsciousnessEngine> {
+        Arc::new(Self {
+            id: id.to_string(),
+            payload: Some(payload),
+            fallback_used: true,
         })
     }
 
@@ -39,6 +50,7 @@ impl MockEngine {
         Arc::new(Self {
             id: id.to_string(),
             payload: None,
+            fallback_used: false,
         })
     }
 }
@@ -75,7 +87,7 @@ impl ConsciousnessEngine for MockEngine {
                 cached: false,
                 timestamp: Utc::now(),
                 engine_version: MOCK_VERSION.to_string(),
-                fallback_used: false,
+                fallback_used: self.fallback_used,
                 provider_id: None,
             },
         })

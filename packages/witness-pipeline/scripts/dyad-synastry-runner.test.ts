@@ -26,7 +26,7 @@ function makeEngine(engine_id: SelemeneEngineOutput['engine_id'], result: unknow
 }
 
 describe('runDyadSynastry', () => {
-  it('runs a verified 4-pass partner-synastry reading with vedic-lineage anchors, both subjects surfaced, and zero raw birth data', async () => {
+  it('runs a 4-pass partner-synastry reading with vedic-lineage anchors, both subjects surfaced, zero raw birth data, and labels the stub run so it cannot verify', async () => {
     const outDir = mkdtempSync(join(tmpdir(), 'dyad-synastry-test-'));
     try {
       const subjectAEngines: SelemeneEngineOutput[] = [
@@ -90,8 +90,11 @@ describe('runDyadSynastry', () => {
       expect(res.mode).toBe('partner-synastry');
       expect(res.passes).toHaveLength(4);
       expect(res.passes.map((p) => p.id)).toEqual(['opening', 'structural-compatibility', 'energetic-dance', 'synthesis']);
-      expect(res.verification.passed).toBe(true);
-      expect(res.verification.blockers).toEqual([]);
+      // No `llm` and no `live`: the prose is stub filler. Every gate passes, and
+      // the run still fails final verification because it says what it is.
+      expect(res.llmMode).toBe('stub');
+      expect(res.verification.passed).toBe(false);
+      expect(res.verification.blockers).toEqual(['llm:stub']);
 
       // Both subjects' deterministic anchors surfaced with accurate attribution
       expect(res.assembled).toContain('Alice');
@@ -119,6 +122,8 @@ describe('runDyadSynastry', () => {
       expect(existsSync(res.sourcePack!.paths.manifest)).toBe(true);
       const manifest = JSON.parse(readFileSync(res.sourcePack!.paths.manifest, 'utf8'));
       expect(manifest.person_id).toBe('synthetic-pair-01');
+      expect(manifest.llm_mode).toBe('stub');
+      expect(JSON.parse(readFileSync(join(outDir, 'dyad-result.json'), 'utf8')).llm_mode).toBe('stub');
       expect(manifest.quality.gate_status).toBe('ready');
     } finally {
       rmSync(outDir, { recursive: true, force: true });

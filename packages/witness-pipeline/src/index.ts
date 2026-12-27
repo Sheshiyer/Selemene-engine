@@ -38,5 +38,5 @@ export * from './orchestrator/folio-header.js';
 export * from './orchestrator/guardrail-disposition.js';
 export * from './orchestrator/leakage-gate.js';
 export * from './orchestrator/rubric.js';
-export { runFinalVerification } from './orchestrator/final-verification.js';
-export type { FinalVerificationInput, FinalVerificationResult } from './orchestrator/final-verification.js';
+export { runFinalVerification, STUB_BLOCKER } from './orchestrator/final-verification.js';
+export type { FinalVerificationInput, FinalVerificationResult, LlmMode } from './orchestrator/final-verification.js';

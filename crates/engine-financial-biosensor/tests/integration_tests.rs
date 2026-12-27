@@ -168,6 +168,53 @@ async fn a_failing_source_degrades_rather_than_erroring() {
     assert!(r.daily_decision_index.convergence.is_none());
 }
 
+/// The envelope flag follows the sources: clear when all five answered with
+/// their own computation, set when one fell back or one could not be read,
+/// and the provenance block says which.
+#[tokio::test]
+async fn a_source_fallback_or_outage_sets_the_fallback_flag() {
+    let flagged = |output: &noesis_core::EngineOutput| -> Vec<(String, bool, bool)> {
+        let r: FinancialBiosensorResult =
+            serde_json::from_value(output.result.clone()).expect("round-trips");
+        assert_eq!(r.provenance.fallback_used, output.metadata.fallback_used);
+        assert_eq!(r.provenance.sources.len(), 5);
+        r.provenance
+            .sources
+            .into_iter()
+            .filter(|s| s.fallback_used || !s.available)
+            .map(|s| (s.engine_id, s.available, s.fallback_used))
+            .collect()
+    };
+
+    let healthy = engine().calculate(canonical_input(&[])).await.unwrap();
+    assert!(!healthy.metadata.fallback_used);
+    assert!(flagged(&healthy).is_empty());
+
+    let mut s = sources();
+    s.transits = MockEngine::with_fallback("transits", transits_payload(false));
+    let fell_back = FinancialBiosensorEngine::with_sources(s)
+        .calculate(canonical_input(&[]))
+        .await
+        .unwrap();
+    assert!(fell_back.metadata.fallback_used);
+    assert_eq!(
+        flagged(&fell_back),
+        vec![("transits".to_string(), true, true)]
+    );
+
+    let mut s = sources();
+    s.vimshottari = MockEngine::failing("vimshottari");
+    let outage = FinancialBiosensorEngine::with_sources(s)
+        .calculate(canonical_input(&[]))
+        .await
+        .unwrap();
+    assert!(outage.metadata.fallback_used);
+    assert_eq!(
+        flagged(&outage),
+        vec![("vimshottari".to_string(), false, false)]
+    );
+}
+
 #[tokio::test]
 async fn every_source_failing_is_an_error() {
     let engine = FinancialBiosensorEngine::with_sources(SourceEngines {

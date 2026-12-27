@@ -356,8 +356,9 @@ impl ConsciousnessEngine for FaceReadingEngine {
 
         // attach consent/quality if provided (frozen contract); CV path already
         // carries service-measured quality + consent echo (do not overwrite).
+        // `is_mock_data` stays as the analysis path set it: a consent or quality
+        // option does not turn a simulated analysis into a real one.
         if consent_val.is_some() || qual_val.is_some() {
-            analysis.is_mock_data = false; // real input path
             if analysis.consent.is_none() {
                 analysis.consent = consent_val.clone();
             }
@@ -752,6 +753,24 @@ mod tests {
         assert_eq!(output.metadata.precision_achieved, "simulated");
         assert!(output.metadata.fallback_used);
         assert_eq!(output.result["provenance"]["fallback_used"], json!(true));
+    }
+
+    /// Consent and quality options with nothing to analyse still run the
+    /// simulated path, and the result says so.
+    #[tokio::test]
+    async fn test_mock_path_stays_mock_with_consent_and_quality_options() {
+        let engine = FaceReadingEngine::new();
+        let mut input = create_test_input();
+        input
+            .options
+            .insert("consent".to_string(), json!({ "granted": true }));
+        input
+            .options
+            .insert("quality".to_string(), json!({ "score": 0.9 }));
+
+        let output = engine.calculate(input).await.unwrap();
+        assert_eq!(output.metadata.backend, "mock-stub");
+        assert_eq!(output.result["analysis"]["is_mock_data"], json!(true));
     }
 
     #[tokio::test]
