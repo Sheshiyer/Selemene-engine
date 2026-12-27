@@ -15,6 +15,10 @@
 //!   - design Earth gate
 //!   - incarnation cross gates (4 gates: P-sun, P-earth, D-sun, D-earth)
 //!
+//! The fixtures hold real people's names and birth details, so they are not in
+//! the repository (git-ignored). Without a private copy at that path the smoke
+//! tests below skip; the `--ignored` report needs the copy.
+//!
 //! Run only this suite:
 //!     cargo test --package engine-human-design --test humdes_validation_tests \
 //!         -- --ignored --nocapture
@@ -177,18 +181,6 @@ impl FieldResult {
 }
 
 // --- Smoke tests (run on every `cargo test`) ----------------------------
-
-#[test]
-fn humdes_fixtures_directory_present() {
-    let root = fixtures_root();
-    assert!(
-        root.exists(),
-        "humdes fixtures missing at {} — run \
-         `python humdes_to_selemene.py` in humdes-extractor first.",
-        root.display()
-    );
-    assert!(root.join("_index.json").exists(), "_index.json missing");
-}
 
 #[test]
 fn humdes_first_5_inputs_deserialize_cleanly() {

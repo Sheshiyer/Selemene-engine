@@ -478,10 +478,10 @@ async fn assets_generate_accepts_l0_with_rich_subjects_shape() {
     assert_eq!(passes[11]["id"].as_str().unwrap(), "final-synthesis");
 }
 
-// Akshay (humdes-extracted) solo L0 end-to-end smoke.
-// Uses the auto-extracted fields from tests/fixtures/humdes/readings/personal/...Akshay...
+// Solo L0 end-to-end smoke with the optional intake fields (gender, time confidence, location query).
+// Every value below is made up: no real person's record belongs in this file.
 #[tokio::test]
-async fn assets_generate_akshay_humdes_solo_l0() {
+async fn assets_generate_solo_l0_with_optional_intake_fields() {
     let router = common::get_router().await;
     let token = common::generate_test_token(5); // l4_l5 for full L0
 
@@ -492,17 +492,17 @@ async fn assets_generate_akshay_humdes_solo_l0() {
         "subjects": [
             {
                 "role": "primary",
-                "name": "Akshay",
+                "name": "Sample Subject",
                 "gender": "male",
                 "sex_for_external_chart_source": "M",
-                "birth_date": "1990-10-05",
-                "birth_time": "13:13:00",
+                "birth_date": "1991-03-14",
+                "birth_time": "09:30",
                 "birth_time_confidence": "exact",
-                "birth_location_query": "Bengaluru, India",
+                "birth_location_query": "Sample Town, India",
                 "normalized_location": {
-                    "display_name": "Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, India",
-                    "latitude": 12.9767936,
-                    "longitude": 77.590082,
+                    "display_name": "Sample Town, Sample District, India",
+                    "latitude": 20.0,
+                    "longitude": 78.0,
                     "timezone": "Asia/Kolkata",
                     "provider": "nominatim",
                     "confidence": "exact"
@@ -523,7 +523,7 @@ async fn assets_generate_akshay_humdes_solo_l0() {
     assert_eq!(
         response.status(),
         StatusCode::OK,
-        "Akshay humdes solo L0 must succeed"
+        "solo L0 with optional intake fields must succeed"
     );
 
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -535,7 +535,7 @@ async fn assets_generate_akshay_humdes_solo_l0() {
     assert_eq!(json["register"].as_str().unwrap(), "l4_l5");
 
     let passes = json["passes"].as_array().unwrap();
-    assert_eq!(passes.len(), 12, "Akshay L0 must yield 12 passes");
+    assert_eq!(passes.len(), 12, "solo L0 must yield 12 passes");
     assert_eq!(passes[0]["id"].as_str().unwrap(), "opening");
     assert_eq!(passes[11]["id"].as_str().unwrap(), "final-synthesis");
 
@@ -550,7 +550,7 @@ async fn assets_generate_akshay_humdes_solo_l0() {
         .expect("engines_used must be array");
     assert!(
         !engines.is_empty(),
-        "engines_used must be populated for Akshay solo L0"
+        "engines_used must be populated for solo L0"
     );
 
     let sp = &json["source_pack"];
@@ -561,7 +561,7 @@ async fn assets_generate_akshay_humdes_solo_l0() {
         .as_array()
         .expect("subjects array in source_pack");
     assert_eq!(subs.len(), 1);
-    assert_eq!(subs[0]["name"].as_str().unwrap_or(""), "Akshay");
+    assert_eq!(subs[0]["name"].as_str().unwrap_or(""), "Sample Subject");
     assert_eq!(subs[0]["role"].as_str().unwrap_or(""), "primary");
     // Note: source_pack currently echoes only role/name/birth fields + normalized_location,
     // so sex_for_external_chart_source is accepted by intake but not mirrored here.
@@ -571,10 +571,10 @@ async fn assets_generate_akshay_humdes_solo_l0() {
         .expect("first_normalized_location");
     assert_eq!(
         first_loc["display_name"].as_str().unwrap_or(""),
-        "Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, India"
+        "Sample Town, Sample District, India"
     );
-    assert_eq!(first_loc["latitude"].as_f64().unwrap(), 12.9767936);
-    assert_eq!(first_loc["longitude"].as_f64().unwrap(), 77.590082);
+    assert_eq!(first_loc["latitude"].as_f64().unwrap(), 20.0);
+    assert_eq!(first_loc["longitude"].as_f64().unwrap(), 78.0);
 
     // /assets/generate renders sections from engine values without a model,
     // so the gate must not claim the reading is ready (#1525).
@@ -596,10 +596,10 @@ async fn assets_generate_akshay_humdes_solo_l0() {
     );
 }
 
-// Same Akshay L0 run, but persists the full API response JSONs to disk
+// Same solo L0 run, but persists the full API response JSONs to disk
 // so we have a minimum artifact store for every reading.
 #[tokio::test]
-async fn assets_generate_akshay_humdes_solo_l0_persist() {
+async fn assets_generate_solo_l0_with_optional_intake_fields_persist() {
     use std::fs;
     use std::path::PathBuf;
 
@@ -613,17 +613,17 @@ async fn assets_generate_akshay_humdes_solo_l0_persist() {
         "subjects": [
             {
                 "role": "primary",
-                "name": "Akshay",
+                "name": "Sample Subject",
                 "gender": "male",
                 "sex_for_external_chart_source": "M",
-                "birth_date": "1990-10-05",
-                "birth_time": "13:13:00",
+                "birth_date": "1991-03-14",
+                "birth_time": "09:30",
                 "birth_time_confidence": "exact",
-                "birth_location_query": "Bengaluru, India",
+                "birth_location_query": "Sample Town, India",
                 "normalized_location": {
-                    "display_name": "Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, India",
-                    "latitude": 12.9767936,
-                    "longitude": 77.590082,
+                    "display_name": "Sample Town, Sample District, India",
+                    "latitude": 20.0,
+                    "longitude": 78.0,
                     "timezone": "Asia/Kolkata",
                     "provider": "nominatim",
                     "confidence": "exact"
@@ -651,7 +651,7 @@ async fn assets_generate_akshay_humdes_solo_l0_persist() {
     // Persist minimum JSON artifacts.
     let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
-        .join(".local/akshay-l0-api-run");
+        .join(".local/sample-l0-api-run");
     fs::create_dir_all(&out_dir).expect("create output dir");
 
     let request_path = out_dir.join("request.json");
@@ -670,7 +670,7 @@ async fn assets_generate_akshay_humdes_solo_l0_persist() {
             .expect("write source-pack.json");
     }
 
-    println!("Persisted Akshay L0 API run:");
+    println!("Persisted sample L0 API run:");
     println!(
         "  request.json   -> {}",
         request_path

@@ -5,6 +5,11 @@ humdes.com profile (Bitrix-based commercial HD platform) — used as
 **ground-truth** for validating Selemene's HD engine and as the seed
 corpus for the future interpretation/training layer.
 
+> **Not in the repository.** `readings/`, `_index.json` and `_geocache.json` hold real
+> people's names and birth details. They are git-ignored and must never be committed.
+> Keep a private copy at this path to run the validation. Without one, the tests that
+> read it skip.
+
 ## What's here
 
 ```
@@ -92,7 +97,7 @@ Generator as a chart with:
    four motor centres** — Sacral, Heart, Solar Plexus, or Root.
 
 Humdes' own mechanics-tab prose agrees verbatim with this definition.
-From the mechanics body for fixture `c517b66135` (`personal/Ghanshyam`):
+From the mechanics body for fixture `c517b66135`:
 
 > "The Manifesting Generator has a defined Sacral Centre in the Rave
 > Chart, and the Throat is always connected by Channels to at least one
@@ -121,7 +126,7 @@ centre:
 | `personal/c517b66135/1`       | 17-62 (Ajna), 48-16 (Spleen) | none |
 | `personal/fd3fcad39b/1`       | 17-62 (Ajna), 48-16 (Spleen) | none |
 
-Concretely for `c517b66135` (Ghanshyam, the worked example): defined
+Concretely for `c517b66135` (the worked example): defined
 centres are `{Ajna, Throat, Sacral, Spleen, Root, G}`; the four active
 channels are `17-62` (Ajna↔Throat), `48-16` (Spleen↔Throat), `5-15`
 (Sacral↔G) and `32-54` (Spleen↔Root). There is **no path** — direct
