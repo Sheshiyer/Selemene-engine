@@ -1,0 +1,90 @@
+{
+  "generated_by": "plugins/selemene-engine/scripts/build-lens-pack.py",
+  "registry": {
+    "source": "crates/noesis-orchestrator/src/lib.rs",
+    "symbol": "SUPPORTED_ENGINE_IDS",
+    "engine_ids": [
+      "biofield",
+      "biofield-capture",
+      "biorhythm",
+      "enneagram",
+      "face-reading",
+      "financial-biosensor",
+      "gene-keys",
+      "human-design",
+      "i-ching",
+      "nadabrahman",
+      "numerology",
+      "panchanga",
+      "raaga",
+      "sacred-geometry",
+      "sigil-forge",
+      "tarot",
+      "transits",
+      "vedic-clock",
+      "vimshottari"
+    ]
+  },
+  "default_base_url": {
+    "source": "packages/witness-pipeline/src/selemene/fetcher.ts",
+    "symbol": "SELEMENE_BASE_URL",
+    "value": "https://selemene.tryambakam.space"
+  },
+  "weighted_by_mode": {
+    "integrated-kundali-l0": {
+      "panchanga": 1.0,
+      "vimshottari": 1.0,
+      "human-design": 0.9,
+      "gene-keys": 0.85,
+      "transits": 0.8,
+      "numerology": 0.35
+    },
+    "integrated-kundali-l1": {
+      "panchanga": 1.0,
+      "vimshottari": 1.0,
+      "human-design": 0.9,
+      "gene-keys": 0.85,
+      "transits": 0.8,
+      "numerology": 0.35
+    },
+    "integrated-kundali-l2": {
+      "panchanga": 1.0,
+      "vimshottari": 1.0,
+      "human-design": 0.9,
+      "gene-keys": 0.85,
+      "transits": 0.8,
+      "numerology": 0.35
+    },
+    "integrated-kundali-l3": {
+      "panchanga": 1.0,
+      "vimshottari": 1.0,
+      "human-design": 0.9,
+      "gene-keys": 0.85,
+      "transits": 0.8,
+      "numerology": 0.35
+    },
+    "integrated-kundali-l4": {
+      "panchanga": 1.0,
+      "vimshottari": 1.0,
+      "human-design": 0.9,
+      "gene-keys": 0.85,
+      "transits": 0.8,
+      "numerology": 0.35
+    },
+    "integrated-kundali-l5": {
+      "panchanga": 1.0,
+      "vimshottari": 1.0,
+      "human-design": 0.9,
+      "gene-keys": 0.85,
+      "transits": 0.8,
+      "numerology": 0.35
+    },
+    "partner-synastry": {
+      "human-design": 1.0,
+      "gene-keys": 0.9,
+      "numerology": 0.7,
+      "vimshottari": 0.8,
+      "panchanga": 0.8
+    }
+  }
+}
