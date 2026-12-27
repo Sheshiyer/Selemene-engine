@@ -10,7 +10,6 @@ docs/
 standalone_demo/
 monitoring/
 reports/
-k8s/
 python-services/
 bridges/
 examples/

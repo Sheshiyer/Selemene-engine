@@ -68,7 +68,6 @@ services:
     depends_on:
       - prometheus
       - loki
-      - jaeger
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health || exit 1"]
@@ -109,29 +108,6 @@ services:
     depends_on:
       - loki
     restart: unless-stopped
-
-  # Jaeger - Distributed tracing
-  jaeger:
-    image: jaegertracing/all-in-one:1.52
-    container_name: noesis-jaeger
-    ports:
-      - "16686:16686"  # UI
-      - "4317:4317"    # OTLP gRPC
-      - "4318:4318"    # OTLP HTTP
-      - "6831:6831/udp"  # Jaeger Thrift compact
-      - "14268:14268"  # Jaeger HTTP
-    environment:
-      - COLLECTOR_OTLP_ENABLED=true
-      - SPAN_STORAGE_TYPE=memory
-      - MEMORY_MAX_TRACES=100000
-    networks:
-      - noesis-network
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:16686/ || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
   # Node Exporter - Host metrics
   node-exporter:

@@ -11,7 +11,6 @@ These files/areas require human review and should not be changed by AI without e
 |------|--------|
 | `*.env*` | Contains secrets and environment-specific config |
 | `docker-compose.prod.yml` | Production infrastructure |
-| `k8s/` | Kubernetes manifests affect production |
 | `terraform/` | Infrastructure as code, affects cloud resources |
 | `.github/workflows/` | CI/CD pipelines, security implications |
 

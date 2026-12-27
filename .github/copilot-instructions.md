@@ -50,7 +50,6 @@ crates/
   noesis-data/            Data loading and management
   noesis-metrics/         Prometheus instrumentation
   noesis-vedic-api/       FreeAstrologyAPI client (15+ Vedic endpoints)
-  noesis-western-api/     Western astrology API client
   noesis-witness/         Witness prompt generation & consciousness calibration
   noesis-integration/     Integration tests & cross-engine coordination
   engine-*/               Individual engine crates (12 public Rust engines, plus engine-biofield-capture)

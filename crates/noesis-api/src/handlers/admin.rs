@@ -4876,7 +4876,6 @@ pub struct AdminObservabilitySummary {
     pub alertmanager: Option<AdminObservabilityService>,
     pub grafana: Option<AdminObservabilityService>,
     pub loki: Option<AdminObservabilityService>,
-    pub jaeger: Option<AdminObservabilityService>,
     pub active_alerts: Vec<AdminActiveAlert>,
     pub grafana_dashboards: Vec<String>,
     pub uptime_seconds: u64,
@@ -4924,7 +4923,6 @@ pub async fn observability_summary(
     let alertmanager_url = std::env::var("ALERTMANAGER_URL").ok();
     let grafana_url = std::env::var("GRAFANA_URL").ok();
     let loki_url = std::env::var("LOKI_URL").ok();
-    let jaeger_url = std::env::var("JAEGER_URL").ok();
 
     let prometheus = if let Some(ref url) = prometheus_url {
         Some(probe_service(url).await)
@@ -4950,12 +4948,6 @@ pub async fn observability_summary(
         None
     };
 
-    let jaeger = if let Some(ref url) = jaeger_url {
-        Some(probe_service(url).await)
-    } else {
-        None
-    };
-
     Ok((
         StatusCode::OK,
         Json(AdminObservabilitySummary {
@@ -4963,7 +4955,6 @@ pub async fn observability_summary(
             alertmanager,
             grafana,
             loki,
-            jaeger,
             active_alerts: Vec::new(),
             grafana_dashboards: vec![
                 "api-overview".to_string(),

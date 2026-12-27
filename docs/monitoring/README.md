@@ -11,10 +11,9 @@ configured.
 | Prometheus | Scrapes API and infra metrics, evaluates alert rules | [monitoring/prometheus.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/prometheus.yml) | Stable API scrape target is active; canary scrape target is documented but commented out by default. |
 | Alert rules | API, cache, database, and canary divergence alerts | [monitoring/prometheus/alerts/noesis-alerts.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/prometheus/alerts/noesis-alerts.yml) | Canary divergence rule coverage is tested locally. |
 | Alertmanager | Groups, inhibits, and routes alerts to receivers | [monitoring/alertmanager/alertmanager.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/alertmanager/alertmanager.yml) | Webhook receiver URLs are configured, but downstream webhook handlers are not repo-visible here. |
-| Grafana datasources | Provisions Prometheus, Loki, and Jaeger datasources | [monitoring/grafana/provisioning/datasources/datasources.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/grafana/provisioning/datasources/datasources.yml) | Legacy datasource example also exists in `monitoring/grafana/datasources/prometheus.yml`. |
+| Grafana datasources | Provisions Prometheus and Loki datasources | [monitoring/grafana/provisioning/datasources/datasources.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/grafana/provisioning/datasources/datasources.yml) | Legacy datasource example also exists in `monitoring/grafana/datasources/prometheus.yml`. |
 | Grafana dashboards | Dashboards for API, cache, engine performance, and release/canary views | [monitoring/grafana/provisioning/dashboards/dashboard.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/grafana/provisioning/dashboards/dashboard.yml) | Includes `api-overview`, `cache-efficiency`, `engine-performance`, and `selemene-engine`. |
 | Sentry | Error capture, breadcrumbs, and trace/tag correlation for API failures | [crates/noesis-api/src/main.rs](/Volumes/madara/2026/witnessos/Selemene-engine/crates/noesis-api/src/main.rs) and [crates/noesis-api/src/error_mapper.rs](/Volumes/madara/2026/witnessos/Selemene-engine/crates/noesis-api/src/error_mapper.rs) | Active only when `SENTRY_DSN` is set. |
-| Jaeger | OTLP-compatible distributed tracing backend | [monitoring/jaeger/jaeger-config.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/jaeger/jaeger-config.yml) | Repo has Jaeger config and OTLP tracing support, but trace export must be enabled by deployment/runtime wiring. |
 | Loki / Promtail | Structured log aggregation with `trace_id` label extraction | [monitoring/loki/loki-config.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/loki/loki-config.yml) and [monitoring/loki/promtail-config.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/loki/promtail-config.yml) | Promtail expects structured JSON logs and extracts `trace_id` for log/trace correlation. |
 
 ## Alert Flow
@@ -60,7 +59,6 @@ Key targets currently defined:
 - `redis`
 - `node-exporter`
 - `prometheus`
-- `jaeger`
 - `loki`
 
 The `noesis-api-canary` target is documented inline but intentionally commented
@@ -97,11 +95,7 @@ What is not guaranteed by repo-only review:
 - live DSN wiring in production
 - alerting from Sentry to external channels
 
-## Jaeger and Loki
-
-Jaeger config:
-
-- [monitoring/jaeger/jaeger-config.yml](/Volumes/madara/2026/witnessos/Selemene-engine/monitoring/jaeger/jaeger-config.yml)
+## Loki
 
 Loki / Promtail config:
 
@@ -110,14 +104,13 @@ Loki / Promtail config:
 
 Runtime support:
 
-- [crates/noesis-metrics/src/lib.rs](/Volumes/madara/2026/witnessos/Selemene-engine/crates/noesis-metrics/src/lib.rs) includes OTLP tracing support compatible with Jaeger.
 - [crates/noesis-api/src/logging.rs](/Volumes/madara/2026/witnessos/Selemene-engine/crates/noesis-api/src/logging.rs) contains the logging/tracing hooks for structured observability.
 
 Important distinction:
 
-- Jaeger, Loki, and Promtail configs are present and Grafana datasources are provisioned.
+- Loki and Promtail configs are present and Grafana datasources are provisioned.
 - The API entrypoint currently always initializes logging and Sentry.
-- OTLP trace export is supportable from the codebase, but only active when your deployment enables the tracing path.
+- The API does not export traces: the OTLP export path was never started and has been removed.
 
 ## Runbooks
 

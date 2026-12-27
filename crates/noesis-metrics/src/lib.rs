@@ -8,14 +8,12 @@ use prometheus::{
     Counter, Gauge, Histogram, HistogramOpts, HistogramVec, IntCounterVec, IntGauge, IntGaugeVec,
     Opts, Registry,
 };
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use lazy_static::lazy_static;
 
 lazy_static! {
     pub static ref REGISTRY: Registry = Registry::new();
-    static ref OTEL_TRACER_PROVIDER: Mutex<Option<opentelemetry_sdk::trace::SdkTracerProvider>> =
-        Mutex::new(None);
     static ref API_ERRORS_TOTAL: IntCounterVec = {
         let metric = IntCounterVec::new(
             Opts::new(
@@ -127,79 +125,6 @@ pub fn record_dodo_reconcile_drift(class: &str, count: u64) {
     DODO_RECONCILE_DRIFT_TOTAL
         .with_label_values(&[class])
         .inc_by(count);
-}
-
-// ---------------------------------------------------------------------------
-// OpenTelemetry Tracing Configuration
-// ---------------------------------------------------------------------------
-
-/// Initialize OpenTelemetry tracing with OTLP exporter (Jaeger compatible).
-///
-/// Call this once at application startup to enable distributed tracing.
-/// Traces will be exported to the configured OTLP endpoint (default: Jaeger).
-///
-/// # Arguments
-/// * `service_name` - Name of the service for trace identification
-/// * `otlp_endpoint` - OTLP gRPC endpoint (e.g., "http://jaeger:4317")
-///
-/// # Example
-/// ```rust,no_run
-/// noesis_metrics::init_otel_tracing("noesis-api", "http://localhost:4317").await?;
-/// ```
-pub async fn init_otel_tracing(
-    service_name: &str,
-    otlp_endpoint: &str,
-) -> Result<opentelemetry_sdk::trace::SdkTracer, Box<dyn std::error::Error + Send + Sync>> {
-    use opentelemetry::trace::TracerProvider as _;
-    use opentelemetry::KeyValue;
-    use opentelemetry_otlp::{SpanExporter, WithExportConfig};
-    use opentelemetry_sdk::{trace as sdktrace, Resource};
-
-    let exporter = SpanExporter::builder()
-        .with_tonic()
-        .with_endpoint(otlp_endpoint)
-        .build()?;
-
-    let provider = sdktrace::SdkTracerProvider::builder()
-        .with_batch_exporter(exporter)
-        .with_sampler(sdktrace::Sampler::AlwaysOn)
-        .with_resource(
-            Resource::builder()
-                .with_service_name(service_name.to_string())
-                .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")))
-                .build(),
-        )
-        .build();
-    let tracer = provider.tracer(service_name.to_string());
-    opentelemetry::global::set_tracer_provider(provider.clone());
-    if let Ok(mut active_provider) = OTEL_TRACER_PROVIDER.lock() {
-        *active_provider = Some(provider);
-    }
-
-    tracing::info!(
-        "OpenTelemetry tracing initialized: service={}, endpoint={}",
-        service_name,
-        otlp_endpoint
-    );
-
-    Ok(tracer)
-}
-
-/// Shutdown OpenTelemetry tracing gracefully.
-/// Call this before application exit to ensure all spans are exported.
-pub fn shutdown_tracing() {
-    match OTEL_TRACER_PROVIDER.lock() {
-        Ok(mut active_provider) => {
-            if let Some(provider) = active_provider.take() {
-                if let Err(error) = provider.shutdown() {
-                    tracing::warn!("OpenTelemetry tracing shutdown failed: {error}");
-                    return;
-                }
-            }
-            tracing::info!("OpenTelemetry tracing shut down");
-        }
-        Err(error) => tracing::warn!("OpenTelemetry tracing shutdown lock failed: {error}"),
-    }
 }
 
 // ---------------------------------------------------------------------------

@@ -74,10 +74,10 @@ Selemene Engine is a high-performance consciousness calculation platform combini
 │  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘         │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                           Observability Stack                                    │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │  Prometheus  │  │   Grafana    │  │    Jaeger    │  │     Loki     │         │
-│  │  (Metrics)   │  │ (Dashboards) │  │  (Tracing)   │  │   (Logs)     │         │
-│  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                           │
+│  │  Prometheus  │  │   Grafana    │  │     Loki     │                           │
+│  │  (Metrics)   │  │ (Dashboards) │  │   (Logs)     │                           │
+│  └──────────────┘  └──────────────┘  └──────────────┘                           │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -299,7 +299,7 @@ Rust Orchestrator
 | Async Runtime | Tokio | Concurrent execution |
 | Serialization | Serde | JSON handling |
 | Cache | DashMap + Redis | L1/L2 caching |
-| Tracing | tracing + OpenTelemetry | Distributed tracing |
+| Tracing | tracing | Structured spans and logs |
 | Metrics | Prometheus | Metrics collection |
 | Ephemeris | Swiss Ephemeris (swerust) | Astronomical calculations |
 
@@ -328,7 +328,6 @@ Rust Orchestrator
 |-----------|------------|---------|
 | Metrics | Prometheus | Time-series metrics |
 | Dashboards | Grafana | Visualization |
-| Tracing | Jaeger | Distributed tracing |
 | Logs | Loki | Log aggregation |
 
 ## Security Architecture
@@ -411,7 +410,6 @@ selemene-engine/
 ├── data/                      # Runtime data
 │   ├── ephemeris/             # Swiss Ephemeris files
 │   └── wisdom-docs/           # Wisdom text data
-├── k8s/                       # Kubernetes manifests
 ├── monitoring/                # Prometheus/Grafana configs
 ├── docs/                      # Documentation
 └── tests/                     # Integration tests
@@ -443,12 +441,6 @@ cd ts-engines && bun run dev
 
 ```bash
 docker-compose up -d
-```
-
-### Kubernetes
-
-```bash
-kubectl apply -k k8s/
 ```
 
 ---

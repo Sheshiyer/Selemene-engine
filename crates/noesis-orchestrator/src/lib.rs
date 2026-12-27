@@ -49,13 +49,10 @@ pub use workflow::{
     TemporalWindow,
     Theme,
     WitnessPrompt,
-    WorkflowCache,
-    WorkflowCacheKey,
     // New workflow infrastructure
     WorkflowExecutor,
     WorkflowOutput,
     WorkflowRegistry,
-    WorkflowTtl,
 };
 
 // Re-export bridge types for convenience
@@ -459,7 +456,7 @@ impl WorkflowOrchestrator {
         let registry = &self.registry;
 
         // Build futures for all engines in the workflow, each wrapped in its
-        // own child span so Jaeger shows a per-engine timing breakdown.
+        // own child span so a trace viewer shows a per-engine timing breakdown.
         let futures: Vec<_> = workflow
             .engine_ids
             .iter()

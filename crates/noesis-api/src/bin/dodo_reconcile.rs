@@ -1,7 +1,7 @@
 //! Dodo Payments ↔ local subscription reconciliation cron (T24).
 //!
-//! Runs once per invocation (intended cadence: hourly via k8s CronJob /
-//! Railway cron / OS cron). Pulls `GET /subscriptions?status=active` from
+//! Runs once per invocation (intended cadence: hourly via Railway cron /
+//! OS cron). Pulls `GET /subscriptions?status=active` from
 //! Dodo, compares against `billing_subscriptions` rows in the
 //! `dodo_payments` provider, and reports drift in three classes:
 //!

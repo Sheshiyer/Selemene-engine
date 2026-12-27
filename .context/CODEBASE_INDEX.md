@@ -12,8 +12,8 @@
 - **Backend:** Rust (Axum framework)
 - **TypeScript Engines:** Bun + Elysia
 - **Database:** PostgreSQL + Redis
-- **Deployment:** Docker + Kubernetes
-- **Monitoring:** Prometheus + Grafana + Loki + Jaeger
+- **Deployment:** Docker on Railway
+- **Monitoring:** Prometheus + Grafana + Loki
 
 ### Core Components
 1. **16 Consciousness Engines** (11 Rust + 5 TypeScript)
@@ -31,7 +31,6 @@ Selemene-engine/
 │   ├── engine-*/             # 11 Rust consciousness engines
 │   ├── noesis-api/           # Main HTTP API server
 │   ├── noesis-vedic-api/     # FreeAstrologyAPI client ⭐
-│   ├── noesis-western-api/   # Western astrology API
 │   ├── noesis-orchestrator/  # Multi-engine coordination
 │   ├── noesis-cache/         # L1/L2/L3 caching
 │   ├── noesis-auth/          # JWT + API key auth
@@ -45,7 +44,6 @@ Selemene-engine/
 │   └── sigil-forge/
 ├── data/                     # Wisdom data + ephemeris
 ├── tests/                    # E2E, load, chaos, security tests
-├── k8s/                      # Kubernetes manifests
 ├── monitoring/               # Observability stack configs
 ├── .context/                 # Project documentation
 │   ├── engines/             # Engine specifications
@@ -79,7 +77,6 @@ Selemene-engine/
 |-------|---------|--------------|
 | **noesis-api** | Main HTTP server | Axum, auth middleware, rate limiting, CORS |
 | **noesis-vedic-api** ⭐ | FreeAstrologyAPI client | Panchang, Dasha, Charts, Muhurtas, caching |
-| **noesis-western-api** | Western astrology API | Placeholder for future expansion |
 | **noesis-orchestrator** | Multi-engine coordination | Parallel execution, consciousness gating |
 | **noesis-cache** | Multi-tier caching | L1 (memory), L2 (Redis), L3 (disk) |
 | **noesis-auth** | Authentication | JWT + API key, consciousness level tracking |
@@ -375,19 +372,6 @@ docker-compose up -d
 
 # Run with monitoring stack
 docker-compose -f docker-compose.monitoring.yml up -d
-```
-
-### Kubernetes
-
-```bash
-# Apply all manifests
-kubectl apply -k k8s/
-
-# Check deployment
-kubectl get pods -n noesis
-
-# View logs
-kubectl logs -f deployment/noesis-api -n noesis
 ```
 
 ### Environment Variables

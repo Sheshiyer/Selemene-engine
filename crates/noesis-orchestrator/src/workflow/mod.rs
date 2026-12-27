@@ -13,7 +13,6 @@
 //! - **Full Spectrum**: All-engine integration
 
 pub mod birth_blueprint;
-pub mod cache;
 pub mod creative_expression;
 pub mod daily_practice;
 pub mod decision_support;
@@ -26,7 +25,6 @@ pub mod synthesis;
 pub mod witness;
 
 // Re-export primary types
-pub use cache::{WorkflowCache, WorkflowCacheKey, WorkflowTtl};
 pub use executor::WorkflowExecutor;
 pub use full_spectrum::{
     EngineCategory, FullSpectrumConfig, FullSpectrumResult, FullSpectrumWorkflow,

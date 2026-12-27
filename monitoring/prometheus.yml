@@ -75,13 +75,6 @@ scrape_configs:
       - targets: ['localhost:9090']
     scrape_interval: 30s
     
-  # Jaeger metrics (optional)
-  - job_name: 'jaeger'
-    static_configs:
-      - targets: ['jaeger:14269']
-    metrics_path: '/metrics'
-    scrape_interval: 30s
-    
   # Loki metrics (optional)
   - job_name: 'loki'
     static_configs:

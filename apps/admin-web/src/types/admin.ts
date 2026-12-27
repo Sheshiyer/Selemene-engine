@@ -808,7 +808,6 @@ export interface AdminObservabilitySummary {
   alertmanager: AdminObservabilityService | null;
   grafana: AdminObservabilityService | null;
   loki: AdminObservabilityService | null;
-  jaeger: AdminObservabilityService | null;
   active_alerts: AdminActiveAlert[];
   grafana_dashboards: string[];
   uptime_seconds: number;

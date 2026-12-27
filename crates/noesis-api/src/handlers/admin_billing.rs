@@ -121,8 +121,8 @@ pub struct AdminReconcileDriftResponse {
 pub struct AdminReconcileTriggerResponse {
     /// One-line shell command the operator can run to drive a reconcile.
     /// We deliberately do NOT spawn a job in-process — reconcile is a
-    /// separate binary owned by the cron infrastructure (k8s CronJob /
-    /// Railway cron). This response keeps the admin UI honest about that
+    /// separate binary owned by the cron infrastructure (Railway cron /
+    /// OS cron). This response keeps the admin UI honest about that
     /// boundary.
     pub command: String,
     pub note: String,
@@ -718,8 +718,8 @@ pub async fn reconcile_trigger(
     }
     // No actual job spawn — see struct doc.
     let resp = AdminReconcileTriggerResponse {
-        command: "kubectl create job --from=cronjob/dodo-reconcile dodo-reconcile-manual-$(date +%s)".to_string(),
-        note: "Reconcile is a separate binary; run the command above (or the Railway/systemd equivalent). The next finished run will be visible at /admin/billing/reconcile/drift.".to_string(),
+        command: "cargo run -p noesis-api --bin dodo_reconcile".to_string(),
+        note: "Reconcile is a separate binary that this API does not start. Run the command above, or the built dodo_reconcile binary from a Railway or OS cron, with DATABASE_URL and DODO_PAYMENTS_API_KEY set. The next finished run will be visible at /admin/billing/reconcile/drift.".to_string(),
     };
     (StatusCode::ACCEPTED, Json(resp)).into_response()
 }
