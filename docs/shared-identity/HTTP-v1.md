@@ -6,6 +6,8 @@ Root migrations 045, 046 and 048 extend the shared identity contract. Apply with
 
 Configure `NOESIS_DAILY_REDIRECT_URIS` and `NOESIS_RAYCAST_REDIRECT_URIS` as comma-separated **exact** HTTPS redirects. Daily paths must be `/auth/callback` without query or fragment. Raycast's emitted callback (including `packageName` query) must match exactly. `antahkarana` alone permits `http://127.0.0.1:<1024–65535>/callback`.
 
+When `NOESIS_IDENTITY_PROVIDER=clerk`, shared browser entrypoints require a Clerk session JWT in `Authorization` plus `X-Noesis-Clerk: 1`. Configure `CLERK_FRONTEND_API`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, and `CLERK_AUTHORIZED_PARTIES`. The verified primary email links the Clerk user to the existing account. Cloudflare Access remains the shared-browser proof only while Clerk mode is unset.
+
 Configure `CF_END_USER_ISSUER` and `CF_END_USER_AUDIENCE` for a separate end-user Access application. Only shared-account routes consult that validator, and its identities receive viewer permissions without changing administrative roles. Administrative Access audience configuration is unchanged. When dedicated configuration is absent, owner Access remains the fallback; this does not make enrollment available to other people. The edge must pass the verified Access assertion on `/sessions/authorize` and `/account/email-links/verify`, and permit PKCE exchanges and refresh/revoke POSTs without imposing an owner-only Access challenge.
 
 - `GET /api/v1/sessions/authorize`: `client_id`, exact `redirect_uri`, `state` (16–128 unreserved characters), `code_challenge`, `code_challenge_method=S256`. Fresh verified CF identity required; API keys, password JWTs and development bypass are insufficient.

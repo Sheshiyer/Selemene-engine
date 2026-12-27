@@ -62,6 +62,7 @@ fn create_cors_layer() -> CorsLayer {
             axum::http::header::CONTENT_TYPE,
             axum::http::header::AUTHORIZATION,
             axum::http::HeaderName::from_static("x-api-key"),
+            axum::http::HeaderName::from_static("x-noesis-clerk"),
         ])
         .allow_credentials(true)
         .max_age(Duration::from_secs(3600))
@@ -100,7 +101,7 @@ Access-Control-Request-Headers: authorization, content-type
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: https://app.example.com
 Access-Control-Allow-Methods: GET, POST, OPTIONS
-Access-Control-Allow-Headers: content-type, authorization, x-api-key
+Access-Control-Allow-Headers: content-type, authorization, x-api-key, x-noesis-clerk
 Access-Control-Allow-Credentials: true
 Access-Control-Max-Age: 3600
 ```
@@ -140,7 +141,7 @@ If preflight succeeds, the browser sends the actual request.
    ```
    access-control-allow-origin: http://localhost:3000
    access-control-allow-methods: GET, POST, OPTIONS
-   access-control-allow-headers: content-type, authorization, x-api-key
+   access-control-allow-headers: content-type, authorization, x-api-key, x-noesis-clerk
    access-control-allow-credentials: true
    access-control-max-age: 3600
    ```
@@ -204,6 +205,7 @@ If preflight succeeds, the browser sends the actual request.
       axum::http::header::CONTENT_TYPE,
       axum::http::header::AUTHORIZATION,
       axum::http::HeaderName::from_static("x-api-key"),
+      axum::http::HeaderName::from_static("x-noesis-clerk"),
       axum::http::HeaderName::from_static("x-custom-header"), // Add here
   ])
   ```

@@ -3,7 +3,7 @@
 use crate::billing;
 use axum::{
     extract::{OriginalUri, Request, State},
-    http::{header::AUTHORIZATION, StatusCode},
+    http::{header::AUTHORIZATION, Method, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
     Json,
@@ -124,6 +124,92 @@ pub async fn auth_middleware(
         }
     }
 
+    // Clerk replaces Cloudflare Access on shared browser entrypoints once
+    // NOESIS_IDENTITY_PROVIDER=clerk. Registered session JWTs still authenticate
+    // later API calls. Administrative Access stays on every other route.
+    // Email confirmation pages must load before the browser can attach a Clerk
+    // session. The later POST still requires that session.
+    if crate::clerk::clerk_mode()
+        && req.method() == Method::GET
+        && matches!(
+            req.extensions()
+                .get::<OriginalUri>()
+                .map(|uri| uri.0.path())
+                .unwrap_or_else(|| req.uri().path()),
+            "/api/v1/account/email-links/begin" | "/api/v1/account/email-links/verify"
+        )
+    {
+        return Ok(next.run(req).await);
+    }
+    let canonical_for_clerk = req
+        .extensions()
+        .get::<OriginalUri>()
+        .map(|uri| uri.0.path().to_string())
+        .unwrap_or_else(|| req.uri().path().to_string());
+    if crate::clerk::clerk_mode()
+        && crate::cf_access::is_shared_browser_path(&canonical_for_clerk)
+        && req
+            .headers()
+            .get("x-noesis-clerk")
+            .and_then(|value| value.to_str().ok())
+            == Some("1")
+    {
+        let token = req
+            .headers()
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let Some(token) = token else {
+            return Err(ErrorMapper::response(
+                StatusCode::UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "Clerk session required",
+                Some(serde_json::json!({ "auth_method": "clerk" })),
+            ));
+        };
+        let Some(validator) = crate::clerk::validator() else {
+            return Err(ErrorMapper::response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "IDENTITY_PROVIDER_UNAVAILABLE",
+                "Clerk identity is not configured",
+                Some(serde_json::json!({ "auth_method": "clerk" })),
+            ));
+        };
+        let identity = validator.validate_session(token).await.map_err(|_| {
+            ErrorMapper::response(
+                StatusCode::UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "Invalid Clerk session",
+                Some(serde_json::json!({ "auth_method": "clerk" })),
+            )
+        })?;
+        let user = state
+            .user_repository
+            .find_or_create_verified_user(&identity.issuer, &identity.email, &identity.sub)
+            .await
+            .map_err(|_| {
+                ErrorMapper::response(
+                    StatusCode::UNAUTHORIZED,
+                    "UNAUTHORIZED",
+                    "Clerk identity could not be resolved",
+                    Some(serde_json::json!({ "auth_method": "clerk" })),
+                )
+            })?;
+        let roles = vec!["viewer".to_string()];
+        req.extensions_mut()
+            .insert(crate::cf_access::auth_user_from_parts(
+                user.id,
+                &user.tier,
+                user.consciousness_level,
+                &roles,
+            ));
+        req.extensions_mut().insert(InteractivePrincipal);
+        req.extensions_mut().insert(identity);
+        return Ok(next.run(req).await);
+    }
+
     // Axum strips nest prefixes from req.uri(); OriginalUri retains the
     // canonical route used to select the independent Access trust boundary.
     let canonical_uri = req
@@ -131,7 +217,9 @@ pub async fn auth_middleware(
         .get::<OriginalUri>()
         .map(|uri| &uri.0)
         .unwrap_or_else(|| req.uri());
-    let end_user = if crate::cf_access::is_shared_browser_path(canonical_uri.path()) {
+    let end_user = if crate::clerk::clerk_mode() {
+        None
+    } else if crate::cf_access::is_shared_browser_path(canonical_uri.path()) {
         crate::cf_access::end_user_validator()
     } else {
         None
