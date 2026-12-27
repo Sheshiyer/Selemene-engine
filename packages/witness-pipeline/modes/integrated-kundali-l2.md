@@ -85,10 +85,6 @@ register_variants:
     overrides:
       - pass_id: final-synthesis
         template: final-synthesis-pass-l1-l3
-  l4_l5:
-    target_words:
-      min: 16000
-      max: 20000
 ---
 
 ## opening-pass
@@ -164,7 +160,7 @@ Engine results:
 
 Target ~{{target_words}} words. Pass: {{pass_id}}.
 
-Follow Parashara -> Jaimini diagnostic ordering. Present Parashara D1/D9 foundations first: deterministic Lagna (sign + degree), Moon sign and nakshatra, Sun, planetary placements, functional dynamics, Rahu-Ketu, and Sade Sati/transit context where supplied. Then layer basic 7-graha default AK/DK clearly in plain language (noting shallow-DK nuance only if explicitly flagged). Do not invent missing chart data.
+Follow Parashara -> Jaimini diagnostic ordering. Present Parashara D1/D9 foundations first: deterministic Lagna (sign + degree), Moon sign and nakshatra, Sun, planetary placements, functional dynamics, Rahu-Ketu, and Sade Sati/transit context where supplied. Then layer basic 7-graha default AK/DK clearly in plain language (reserving deeper shallow-DK and Arudha technicalities for L3+). Do not invent missing chart data.
 
 ## karmic-architecture-pass
 

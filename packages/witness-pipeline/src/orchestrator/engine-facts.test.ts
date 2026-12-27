@@ -201,4 +201,142 @@ describe('vedic-lineage deterministic anchor summarisation', () => {
     expect(out).toContain('D10 Jupiter sign niche');
     expect(out).toContain('Personal Akshaya Tritiya');
   });
+
+  it('summarises canonical noesis.vedic-lineage.v1 per-subject profile accurately without dumping non-Gandanta points or false shallow-DK flags', () => {
+    const v1Profile: SelemeneEngineOutput = {
+      engine_id: 'vedic-lineage',
+      witness_prompt: '',
+      consciousness_level: 4,
+      envelope_version: '1',
+      metadata: { ...meta, backend: 'local-computation', precision_achieved: 'high' },
+      result: {
+        id: 'subject-a',
+        lagna: { sign: 7, degree: 12.1 },
+        karakas_default_7: {
+          scheme: '7-graha',
+          roles: {
+            AK: { body: 'Saturn', degree: 28.23, age: 28.23, sign: 9 },
+            DK: { body: 'Mercury', degree: 4.5, age: 4.5, sign: 4 },
+          },
+          shallow_dk: { flagged: false, threshold_deg: 2, dk_body: 'Mercury', dk_age_deg: 4.5 },
+        },
+        karakas_variant_visti8: {
+          scheme: '8-graha-visti',
+          status: 'available',
+          roles: {
+            AK: { body: 'Rahu', degree: 0.96, age: 29.04, sign: 8, reversed: true },
+            DK: { body: 'Venus', degree: 2.0, age: 2.0, sign: 1 },
+          },
+          shallow_dk: { flagged: true, threshold_deg: 2, dk_body: 'Venus', dk_age_deg: 2.0 },
+          gender_chart: 'female',
+          gender_caveat: {
+            natural_spouse_karaka: 'Jupiter',
+            family_spouse_reference: '7th from Jupiter (spouse/family foundation in female charts)',
+            romantic_suitor_reference: '7th from Venus (lovers/romantic arrival for all charts)',
+          },
+        },
+        gandanta: {
+          junction_width_deg: 3.333333,
+          points: [
+            { body: 'Lagna', sign: 7, degree: 12.1, in_gandanta: false, edge: null, near_boundary: false, diagnostic_flag: null },
+            { body: 'Sun', sign: 4, degree: 15.0, in_gandanta: false, edge: null, near_boundary: false, diagnostic_flag: null },
+            { body: 'Moon', sign: 3, degree: 29.5, in_gandanta: true, edge: 'water-end', near_boundary: false, diagnostic_flag: 'truth-testing-knot' },
+            { body: 'Mars', sign: 0, degree: 3.6, in_gandanta: false, edge: null, near_boundary: true, distance_to_band_deg: 0.27, diagnostic_flag: null },
+          ],
+          flagged: [
+            { body: 'Moon', sign: 3, degree: 29.5, in_gandanta: true, edge: 'water-end', diagnostic_flag: 'truth-testing-knot' },
+          ],
+          near_boundary: [
+            { body: 'Mars', sign: 0, degree: 3.6, in_gandanta: false, near_boundary: true, distance_to_band_deg: 0.27 },
+          ],
+        },
+        arudhas_parashara_jaimini: {
+          AL: { parashara: { house: 1, sign: 7, lord: 'Mars' }, jaimini: { sign: 4, house: 10 } },
+          A4: { parashara: { house: 4, sign: 10, lord: 'Saturn' }, jaimini: { sign: 5, house: 11 } },
+          A7: { parashara: { house: 7, sign: 1, lord: 'Venus' }, jaimini: { sign: 10, house: 4 } },
+          UL: { parashara: { house: 12, sign: 6, lord: 'Venus' }, jaimini: { sign: 1, house: 7 } },
+        },
+        specialization_niche: {
+          fifth_house_sign: 11,
+          fifth_lords: [{ body: 'Jupiter', sign: 8, house: 2, axis_signal: 'neutral' }],
+          d10_jupiter: { sign: 8, lookup: { sign: 'Sagittarius', niche: null, status: 'open-unconfirmed' } },
+        },
+        personal_akshaya_tritiya: {
+          jupiter_sign: 3,
+          third_from_jupiter_sign: 5,
+          lord: 'Mercury',
+          active_md_or_ad: true,
+          active_pd: false,
+          pratyantardasha_scope: 'open-unconfirmed',
+        },
+        longevity_selector: { status: 'spec-only-not-emitted', guardrail: 'non-medical-non-mortality' },
+      },
+    };
+
+    const out = summariseEngine(v1Profile);
+    expect(out).toContain('Lagna Scorpio 12.10°');
+    expect(out).toContain('Chara Karakas (7-graha default): AK Saturn Capricorn 28.23°; DK Mercury Leo 4.50°');
+    expect(out).not.toContain('DK Mercury Leo 4.50° [shallow-DK');
+    expect(out).toContain('Chara Karakas (8-graha Visti variant, Rahu-included): AK Rahu Sagittarius 0.96°; DK Venus Taurus 2.00° [shallow-DK flag: 2.00° <= 2°]');
+    expect(out).toContain('Gender-chart caveat (female-chart): natural spouse karaka Jupiter');
+    expect(out).toContain('Gandanta flags: Moon Cancer 29.50° water-end (truth-testing-knot) | near-boundary: Mars Aries 3.60° 0.27° from band');
+    expect(out).not.toContain('"in_gandanta":false');
+    expect(out).not.toContain('Sun Leo 15');
+    expect(out).toContain('Parashara → Jaimini Arudhas: AL Leo H10 (Parashara H1 Scorpio lord Mars); A7 Aquarius H4 (Parashara H7 Taurus lord Venus); UL Taurus H7 (Parashara H12 Libra lord Venus); A4 Virgo H11 (Parashara H4 Aquarius lord Saturn)');
+    expect(out).toContain('D10 Jupiter sign niche: Sagittarius — status open-unconfirmed (niche open-unconfirmed; do not invent)');
+    expect(out).toContain('5th-lord axis (5th house Pisces): Jupiter Sagittarius H2 (neutral)');
+    expect(out).toContain('Personal Akshaya Tritiya: Jupiter Cancer; 3rd-from-Jupiter Virgo; lord Mercury; active MD/AD yes; active PD no; pratyantardasha_scope: open-unconfirmed');
+    expect(out).toContain('Longevity selector: spec-only-not-emitted');
+  });
+
+  it('summarises canonical noesis.vedic-lineage.v1 pair bundle layers (kala_chakra_synastry, cross_chart_arudhas, dig_vs_kala_chakra)', () => {
+    const bundle: SelemeneEngineOutput = {
+      engine_id: 'vedic-lineage',
+      witness_prompt: '',
+      consciousness_level: 4,
+      envelope_version: '1',
+      metadata: meta,
+      result: {
+        schema: 'noesis.vedic-lineage.v1',
+        default_karaka_scheme: '7-graha',
+        profiles: [
+          { id: 'partner-a', lagna: { sign: 7, degree: 12.0 } },
+          { id: 'partner-b', lagna: { sign: 1, degree: 8.5 } },
+        ],
+        kala_chakra_synastry: {
+          default_7_graha: {
+            scheme: '7-graha',
+            asymmetry: 'one-sided',
+            links: [
+              { from_subject: 'partner-a', to_subject: 'partner-b', status: 'available', ak: { body: 'Saturn', sign: 9 }, dk: { body: 'Mars', sign: 0 }, anchored: true, direct_opposite: true },
+              { from_subject: 'partner-b', to_subject: 'partner-a', status: 'available', ak: { body: 'Jupiter', sign: 3 }, dk: { body: 'Mercury', sign: 4 }, anchored: false },
+            ],
+          },
+          variant_8_graha_visti: {
+            scheme: '8-graha-visti',
+            asymmetry: 'mutual-anchored',
+            links: [
+              { from_subject: 'partner-a', to_subject: 'partner-b', status: 'available', ak: { body: 'Rahu', sign: 8 }, dk: { body: 'Mercury', sign: 4 }, anchored: true, direct_opposite: true },
+            ],
+          },
+        },
+        cross_chart_arudhas: [
+          { from_subject: 'partner-a', to_subject: 'partner-b', arudha: 'AL', sign: 4, in_partner_house: 4, stability: 'unchanged-in-samples' },
+        ],
+        dig_vs_kala_chakra: [
+          { direction: 'East', dig_graha: 'Sun', kala_graha: 'Sun', kala_opposite: 'Venus' },
+        ],
+        longevity_selector: { status: 'spec-only-not-emitted', guardrail: 'non-medical-non-mortality' },
+      },
+    };
+    const out = summariseEngine(bundle);
+    expect(out).toContain('Schema noesis.vedic-lineage.v1');
+    expect(out).toContain('Profile partner-a: Lagna Scorpio 12.00°');
+    expect(out).toContain('Profile partner-b: Lagna Taurus 8.50°');
+    expect(out).toContain('7-graha default (asymmetry: one-sided): partner-a AK Saturn (Capricorn) → partner-b DK Mars (Aries) [anchored/direct-opposite]');
+    expect(out).toContain('8-graha Visti variant (asymmetry: mutual-anchored)');
+    expect(out).toContain('Cross-chart Arudha locks: partner-a AL (Leo) -> partner-b H4 [unchanged-in-samples]');
+    expect(out).toContain('Dig vs Kala Chakra wheel: East: Dig=Sun/Kala=Sun(opp Venus)');
+    expect(out).toContain('Longevity selector: spec-only-not-emitted');
+  });
 });

@@ -36,11 +36,11 @@ engine_overlay_weights:
   panchanga: 0.8
 house_overlay: [1, 4, 5, 7, 8, 10, 11]
 bridge_mandates:
-  - "deterministic_partner_anchors_win_on_conflict: each partner's supplied deterministic Lagna, 7-graha default AK/DK, Arudhas (AL/A7/UL/A4), Human Design bodygraph, and dated MD/AD/PD always override narrative generalization on conflict."
+  - "Deterministic partner anchors always override conflicting narrative: each partner's supplied deterministic Lagna, 7-graha default AK/DK, Arudhas (AL/A7/UL/A4), Human Design bodygraph, and dated MD/AD/PD govern over narrative generalization on conflict."
   - "Parashara -> Jaimini diagnostic ordering: establish each partner's Parashara foundation (Lagna, Moon nakshatra, 7th-house indicators, and current dasha) BEFORE layering Jaimini AK/DK, cross-chart Arudha locks (AL/A7/UL/A4), and Kala Chakra AK<->DK asymmetry."
-  - "Name Kala Chakra AK<->DK asymmetry and cross-chart Arudha locks (AL/A7/UL/A4) only from supplied engine facts; declare honest-empty gaps when not supplied."
+  - "Name Kala Chakra AK<->DK asymmetry and cross-chart Arudha locks (AL/A7/UL/A4) only from supplied chart facts; declare honest-empty gaps when not supplied."
   - "Apply the female-chart / gender-chart caveat whenever supplied so traditional partner karakas are weighed with nuance and without rigid gender stereotypes."
-  - "Zero raw birth data: never echo raw birth dates, birth times, coordinates, or personal contact identifiers in the narrative; cite only derived chart anchors and saved engine snapshot dates."
+  - "Zero raw birth data: never echo raw birth dates, birth times, coordinates, or personal contact identifiers in the narrative; cite only derived chart anchors and saved calculation snapshot dates."
   - "Use only the relationship type the caller declared; never assume marriage, romance, or a future."
   - "Compare two fields; do not rank or score the partners against each other. Name growth edges as present tensions, not as outcomes."
   - "Consciousness level 2 minimum; level 3 and above may name shadow/gift dynamics. Never predict marriage, divorce, lifespan, mortality, or medical diagnoses."
@@ -66,15 +66,15 @@ Overlay:
 Mandates:
 {{bridge_mandates}}
 
-Engine facts (both partners):
+Chart facts (both partners):
 {{engine_facts}}
 
-Engine results (both partners):
+Chart data (both partners):
 {{engine_results}}
 
 Target ~{{target_words}} words. Pass: {{pass_id}}.
 
-Write a grounded comparative opening witnessing both fields as present patterns. State clearly that deterministic partner anchors govern the reading (`deterministic_partner_anchors_win_on_conflict`), that Parashara foundations precede Jaimini overlays, and that zero raw birth data appears in the text. Do not assume romance beyond the declared relationship type and make no forecasts.
+Write a grounded comparative opening witnessing both fields as present patterns. State clearly that deterministic partner anchors always override conflicting narrative, that Parashara foundations precede Jaimini overlays, and that zero raw birth data appears in the text. Do not assume romance beyond the declared relationship type and make no forecasts.
 
 ## structural-template
 Aletheios pillar for {{subject_names}} ({{subject_roles}}).
@@ -90,10 +90,10 @@ Overlay:
 Mandates:
 {{bridge_mandates}}
 
-Engine facts (both partners):
+Chart facts (both partners):
 {{engine_facts}}
 
-Engine results (both partners):
+Chart data (both partners):
 {{engine_results}}
 
 Target ~{{target_words}} words. Pass: {{pass_id}}.
@@ -117,10 +117,10 @@ Overlay:
 Mandates:
 {{bridge_mandates}}
 
-Engine facts (both partners):
+Chart facts (both partners):
 {{engine_facts}}
 
-Engine results (both partners):
+Chart data (both partners):
 {{engine_results}}
 
 Target ~{{target_words}} words. Pass: {{pass_id}}.
@@ -141,19 +141,19 @@ Overlay:
 Mandates:
 {{bridge_mandates}}
 
-Engine facts (both partners):
+Chart facts (both partners):
 {{engine_facts}}
 
-Engine results (both partners):
+Chart data (both partners):
 {{engine_results}}
 
 Target ~{{target_words}} words. Pass: {{pass_id}}.
 
-Braid the Aletheios structural observations and Pichet energetic observations while keeping both partners' deterministic anchors intact (`deterministic_partner_anchors_win_on_conflict`). Name present tensions—including any Kala Chakra AK<->DK asymmetry or Arudha divergence—as workable growth edges without ranking either partner. End with one open question. No prescriptions, no outcomes, no soulmate claims, and zero raw birth data.
+Braid the Aletheios structural observations and Pichet energetic observations while keeping both partners' deterministic anchors intact (deterministic partner anchors always override conflicting narrative). Name present tensions—including any Kala Chakra AK<->DK asymmetry or Arudha divergence—as workable growth edges without ranking either partner. End with one open question. No prescriptions, no outcomes, no soulmate claims, and zero raw birth data.
 
 ## overlay-rules
 
-Deterministic anchor precedence (`deterministic_partner_anchors_win_on_conflict`): each partner's supplied deterministic Lagna, 7-graha default AK/DK, Arudhas (AL/A7/UL/A4), Human Design activations, and dated MD/AD/PD override any generated narrative on conflict.
+Deterministic partner anchors always override conflicting narrative: each partner's supplied deterministic Lagna, 7-graha default AK/DK, Arudhas (AL/A7/UL/A4), Human Design activations, and dated MD/AD/PD govern over any generated narrative on conflict.
 
 Parashara -> Jaimini ordering: establish both partners' Parashara foundations before layering Jaimini AK/DK, Kala Chakra AK<->DK asymmetry, and cross-chart Arudha locks. Apply the female-chart / gender-chart caveat when flagged.
 
@@ -162,4 +162,4 @@ Privacy and safeguards: zero raw birth data (no birth dates, birth times, or coo
 ## lessons
 ### 2026-09-27 — Migrated from the legacy mode_id frontmatter to the mode-doc schema
 **Question:** The original document declared engines, a register band and a consciousness gate but no pass plan, so `parseModeDoc` rejected it. What is the minimal faithful migration?
-**Adopted:** Keep the four-engine selection as overlay weights, express the Aletheios/Pichet/synthesis flow as three passes after an opening, carry the level-2 gate as a bridge mandate, and let the caller's relationship_context decide the framing.
+**Adopted:** Express the five-engine selection (Human Design, Gene Keys, Numerology, Vimshottari, Panchanga) as overlay weights, model the Aletheios/Pichet/synthesis flow as three passes after an opening, carry the level-2 gate as a bridge mandate, and let the caller's relationship context decide the framing.

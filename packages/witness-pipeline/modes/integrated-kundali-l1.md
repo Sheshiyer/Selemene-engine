@@ -85,10 +85,6 @@ register_variants:
     overrides:
       - pass_id: final-synthesis
         template: final-synthesis-pass-l1-l3
-  l4_l5:
-    target_words:
-      min: 14000
-      max: 18000
 ---
 
 ## opening-pass

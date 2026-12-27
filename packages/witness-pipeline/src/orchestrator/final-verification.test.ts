@@ -58,4 +58,19 @@ describe('runFinalVerification', () => {
     expect(result.passed).toBe(false);
     expect(result.blockers).toContain('opening:leakage_gate');
   });
+
+  it('fails when any section has guardrail_gate fail even without Jev', () => {
+    const guardrailFailPass = {
+      id: 'master-timeline',
+      rubric: {
+        placeholder_gate: 'pass',
+        chart_fidelity_gate: 'pass',
+        guardrail_gate: 'fail',
+        guardrail_violations: ['\\bwill\\s+die\\b'],
+      },
+    } as unknown as PassResult;
+    const result = runFinalVerification({ passes: [guardrailFailPass] });
+    expect(result.passed).toBe(false);
+    expect(result.blockers).toContain('master-timeline:guardrail_gate');
+  });
 });

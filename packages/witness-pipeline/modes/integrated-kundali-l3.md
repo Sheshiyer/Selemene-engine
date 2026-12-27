@@ -14,51 +14,51 @@ architecture: linear
 pass_plan:
   - id: opening
     title: Opening
-    target_words: 450
+    target_words: 400
     template: opening-pass
   - id: convergence-map
     title: Part I — The Convergence Map
-    target_words: 1400
+    target_words: 1250
     template: convergence-map-pass
   - id: vedic-foundation
     title: Part II — The Vedic Foundation
-    target_words: 3100
+    target_words: 2700
     template: vedic-foundation-pass
   - id: karmic-architecture
     title: Part III — The Karmic Architecture
-    target_words: 1350
+    target_words: 1200
     template: karmic-architecture-pass
   - id: career-dharma
     title: Part IV — Career and Dharma
-    target_words: 1450
+    target_words: 1250
     template: career-dharma-pass
   - id: wealth
     title: Part V — The Wealth Architecture
-    target_words: 1050
+    target_words: 950
     template: wealth-pass
   - id: love-marriage
     title: Part VI — Love and Marriage
-    target_words: 1350
+    target_words: 1200
     template: love-marriage-pass
   - id: health
     title: Part VII — Health
-    target_words: 950
+    target_words: 850
     template: health-pass
   - id: family-lineage
     title: Part VIII — Family, Roots, and Lineage
-    target_words: 950
+    target_words: 850
     template: family-lineage-pass
   - id: master-timeline
     title: Part IX — The Master Timeline
-    target_words: 1750
+    target_words: 1550
     template: master-timeline-pass
   - id: remedies-practices
     title: Part X — Remedies and Practices
-    target_words: 1300
+    target_words: 1150
     template: remedies-practices-pass
   - id: final-synthesis
     title: Part XI — The Final Synthesis
-    target_words: 1100
+    target_words: 1050
     template: final-synthesis-pass
 engine_overlay_weights:
   panchanga: 1.0

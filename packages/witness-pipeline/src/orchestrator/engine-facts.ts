@@ -134,79 +134,207 @@ export function deriveWholeSignHouses(r: AnyRecord): string[] {
   return Array.from({length:12},(_,i)=>`${i+1}=${signs[(l.sign_index+i)%12]}`).map(String);
 }
 
+const ZODIAC_SIGNS = [
+  'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo',
+  'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces',
+] as const;
+
+function signName(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 11) {
+    return ZODIAC_SIGNS[value];
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const trimmed = value.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const n = Number(trimmed);
+      if (Number.isInteger(n) && n >= 0 && n <= 11) return ZODIAC_SIGNS[n];
+    }
+    return trimmed;
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as AnyRecord;
+    return signName(obj.sign ?? obj.sign_index);
+  }
+  return undefined;
+}
+
+function formatDeg(obj: AnyRecord): string | undefined {
+  if (typeof obj.deg_str === 'string' && obj.deg_str.trim()) return obj.deg_str.trim();
+  const num = typeof obj.degree === 'number'
+    ? obj.degree
+    : typeof obj.degree_in_sign === 'number'
+      ? obj.degree_in_sign
+      : typeof obj.age === 'number'
+        ? obj.age
+        : undefined;
+  return typeof num === 'number' && Number.isFinite(num) ? `${num.toFixed(2)}°` : undefined;
+}
+
+function readShallowDk(raw: unknown): { flagged: boolean; body?: string; ageDeg?: number } {
+  if (typeof raw === 'boolean') return { flagged: raw };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const sd = raw as AnyRecord;
+    return {
+      flagged: Boolean(sd.flagged),
+      body: typeof sd.dk_body === 'string' ? sd.dk_body : undefined,
+      ageDeg: typeof sd.dk_age_deg === 'number' ? sd.dk_age_deg : undefined,
+    };
+  }
+  return { flagged: false };
+}
+
 function formatKarakaEntry(entry: unknown): { planet?: string; detail?: string; isShallow?: boolean } {
   if (typeof entry === 'string' && entry.trim()) {
     return { planet: entry.trim(), detail: entry.trim() };
   }
   const obj = asRecord(entry);
-  const planet = typeof obj.planet === 'string' && obj.planet.trim() ? obj.planet.trim() : undefined;
+  const planetRaw = obj.body ?? obj.planet;
+  const planet = typeof planetRaw === 'string' && planetRaw.trim() ? planetRaw.trim() : undefined;
   if (!planet) return {};
-  const deg = obj.deg_str ?? (typeof obj.degree === 'number' ? `${obj.degree.toFixed(2)}°` : typeof obj.degree_in_sign === 'number' ? `${obj.degree_in_sign.toFixed(2)}°` : undefined);
-  const sign = typeof obj.sign === 'string' && obj.sign.trim() ? obj.sign.trim() : undefined;
+  const deg = formatDeg(obj);
+  const sign = signName(obj.sign);
   const parts = [planet, sign, deg].filter(Boolean);
-  const numericDeg = typeof obj.degree === 'number' ? obj.degree : typeof obj.degree_in_sign === 'number' ? obj.degree_in_sign : undefined;
-  const isShallow = Boolean(obj.is_shallow || obj.shallow || (numericDeg !== undefined && numericDeg < 2));
+  const numericAge = typeof obj.age === 'number'
+    ? obj.age
+    : typeof obj.degree === 'number'
+      ? obj.degree
+      : typeof obj.degree_in_sign === 'number'
+        ? obj.degree_in_sign
+        : undefined;
+  const isShallow = Boolean(obj.is_shallow || obj.shallow || (numericAge !== undefined && numericAge <= 2));
   return { planet, detail: parts.join(' '), isShallow };
+}
+
+function summariseKalaChakraScheme(label: string, raw: unknown): string | undefined {
+  const s = asRecord(raw);
+  const links = Array.isArray(s.links) ? s.links : [];
+  if (!links.length && !s.asymmetry) return undefined;
+  const linkStrs = links.map((lnk: unknown) => {
+    const l = asRecord(lnk);
+    const ak = asRecord(l.ak);
+    const dk = asRecord(l.dk);
+    const akLabel = ak.body ? `${ak.body}${signName(ak.sign) ? ` (${signName(ak.sign)})` : ''}` : '?';
+    const dkLabel = dk.body ? `${dk.body}${signName(dk.sign) ? ` (${signName(dk.sign)})` : ''}` : '?';
+    const status = l.status === 'unavailable'
+      ? 'unavailable'
+      : l.anchored
+        ? [
+            'anchored',
+            l.same_planet ? 'same-planet' : undefined,
+            l.direct_opposite ? 'direct-opposite' : undefined,
+            asRecord(l.sign_lord_linkage).ak_dispositor_opposite_dk ? 'ak-dispositor-opp-dk' : undefined,
+            asRecord(l.sign_lord_linkage).dk_dispositor_opposite_ak ? 'dk-dispositor-opp-ak' : undefined,
+          ].filter(Boolean).join('/')
+        : 'unlinked';
+    return `${l.from_subject ?? '?'} AK ${akLabel} → ${l.to_subject ?? '?'} DK ${dkLabel} [${status}]`;
+  });
+  return `${label} (asymmetry: ${s.asymmetry ?? 'unknown'}${s.stability ? `, ${s.stability}` : ''}): ${linkStrs.join('; ')}`;
 }
 
 function summariseVedicLineageAnchors(r: AnyRecord, includeHonestEmptyGaps: boolean): string[] {
   const out: string[] = [];
   const gaps: string[] = [];
 
-  // 1. 7-graha default AK/DK
-  const ck7 = asRecord(r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas);
-  const ak7 = formatKarakaEntry(ck7.ak ?? ck7.atmakaraka ?? r.atmakaraka);
-  const dk7 = formatKarakaEntry(ck7.dk ?? ck7.darakaraka ?? r.darakaraka);
+  // 1. 7-graha default AK/DK (canonical karakas_default_7.roles.{AK,DK} + legacy fallbacks)
+  const ck7 = asRecord(r.karakas_default_7 ?? r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas);
+  const ck7Roles = asRecord(ck7.roles);
+  const ak7 = formatKarakaEntry(ck7Roles.AK ?? ck7.ak ?? ck7.atmakaraka ?? r.atmakaraka);
+  const dk7 = formatKarakaEntry(ck7Roles.DK ?? ck7.dk ?? ck7.darakaraka ?? r.darakaraka);
+  const shallow7Obj = readShallowDk(ck7.shallow_dk ?? r.shallow_dk);
   if (ak7.detail || dk7.detail) {
-    const shallowFlag = Boolean(dk7.isShallow || r.shallow_dk || ck7.shallow_dk);
+    const shallowFlag = shallow7Obj.flagged || (ck7.shallow_dk === undefined && r.shallow_dk === undefined && Boolean(dk7.isShallow));
     const dkText = dk7.detail
-      ? `DK ${dk7.detail}${shallowFlag ? ' [shallow-DK flag: verify degree sensitivity & relational nuance]' : ''}`
+      ? `DK ${dk7.detail}${shallowFlag ? ' [shallow-DK flag: <=2° advisory unrootedness indicator]' : ''}`
       : 'DK not supplied';
     out.push(`Chara Karakas (7-graha default): AK ${ak7.detail ?? 'not supplied'}; ${dkText}`);
   } else if (includeHonestEmptyGaps) {
     gaps.push('7-graha AK/DK');
   }
 
-  // 2. Optional labelled 8-graha Visti variant AK/DK
-  const ck8 = asRecord(r.chara_karakas_8 ?? r.visti_8_graha ?? r.karakas_8);
-  const ak8 = formatKarakaEntry(ck8.ak ?? ck8.atmakaraka);
-  const dk8 = formatKarakaEntry(ck8.dk ?? ck8.darakaraka);
-  if (ak8.detail || dk8.detail) {
-    const shallowFlag8 = Boolean(dk8.isShallow || ck8.shallow_dk);
+  // 2. Optional labelled 8-graha Visti variant AK/DK (canonical karakas_variant_visti8.roles.{AK,DK} + legacy fallbacks)
+  const ck8 = asRecord(r.karakas_variant_visti8 ?? r.chara_karakas_8 ?? r.visti_8_graha ?? r.karakas_8);
+  const ck8Roles = asRecord(ck8.roles);
+  const ak8 = formatKarakaEntry(ck8Roles.AK ?? ck8.ak ?? ck8.atmakaraka);
+  const dk8 = formatKarakaEntry(ck8Roles.DK ?? ck8.dk ?? ck8.darakaraka);
+  const shallow8Obj = readShallowDk(ck8.shallow_dk);
+  if (ck8.status === 'unresolved-degree-tie') {
+    out.push('Chara Karakas (8-graha Visti variant, Rahu-included): unresolved-degree-tie');
+  } else if (ak8.detail || dk8.detail) {
+    const shallowFlag8 = ck8.shallow_dk !== undefined ? shallow8Obj.flagged : Boolean(dk8.isShallow);
     const dk8Text = dk8.detail
-      ? `DK ${dk8.detail}${shallowFlag8 ? ' [shallow-DK flag]' : ''}`
+      ? `DK ${dk8.detail}${shallowFlag8 ? ` [shallow-DK flag${shallow8Obj.ageDeg !== undefined ? `: ${shallow8Obj.ageDeg.toFixed(2)}° <= 2°` : ''}]` : ''}`
       : 'DK not supplied';
     out.push(`Chara Karakas (8-graha Visti variant, Rahu-included): AK ${ak8.detail ?? 'not supplied'}; ${dk8Text}`);
   } else if (includeHonestEmptyGaps) {
     gaps.push('8-graha Visti variant AK/DK');
   }
 
-  // 3. Gender-chart / female-chart caveat
-  const genderCaveat = r.gender_chart_caveat ?? r.female_chart_caveat;
-  const chartGender = typeof r.chart_gender === 'string' ? r.chart_gender : typeof r.subject_gender === 'string' ? r.subject_gender : undefined;
+  // 3. Gender-chart / female-chart caveat (v1 karakas_variant_visti8.gender_chart/.gender_caveat + fallbacks)
+  const vistiGenderCaveat = ck8.gender_caveat;
+  const vistiGenderChart = typeof ck8.gender_chart === 'string' ? ck8.gender_chart : undefined;
+  const genderCaveat = vistiGenderCaveat ?? r.gender_chart_caveat ?? r.female_chart_caveat;
+  const chartGender = vistiGenderChart ?? (typeof r.chart_gender === 'string' ? r.chart_gender : typeof r.subject_gender === 'string' ? r.subject_gender : undefined);
   if (typeof genderCaveat === 'string' && genderCaveat.trim()) {
     out.push(`Gender-chart caveat: ${genderCaveat.trim()}`);
+  } else if (genderCaveat && typeof genderCaveat === 'object' && !Array.isArray(genderCaveat)) {
+    const gc = asRecord(genderCaveat);
+    const parts = [
+      gc.natural_spouse_karaka ? `natural spouse karaka ${gc.natural_spouse_karaka}` : undefined,
+      gc.family_spouse_reference ? `family spouse: ${gc.family_spouse_reference}` : undefined,
+      gc.romantic_suitor_reference ? `romantic arrival: ${gc.romantic_suitor_reference}` : undefined,
+      gc.eighth_house_note,
+    ].filter(Boolean);
+    out.push(`Gender-chart caveat (${chartGender ?? 'female'}-chart): ${parts.join('; ')}`);
   } else if (genderCaveat === true || chartGender?.toLowerCase() === 'female') {
     out.push('Gender-chart caveat: female-chart traditional karaka nuance applies (weigh Jupiter/Mars alongside 7th lord and DK without rigid gender stereotypes)');
   }
 
-  // 4. Gandanta flags
+  // 4. Gandanta flags (v1 gandanta.{flagged, near_boundary} — NEVER dump non-Gandanta points!)
   const gandanta = r.gandanta ?? r.gandanta_flags;
   if (Array.isArray(gandanta) && gandanta.length > 0) {
     const items = gandanta.map((g: unknown) => {
       if (typeof g === 'string') return g;
       const obj = asRecord(g);
-      return [obj.point ?? obj.planet ?? obj.body, obj.junction ?? obj.sign, obj.deg_str ?? (typeof obj.degree === 'number' ? `${obj.degree.toFixed(2)}°` : undefined), obj.type]
+      return [obj.body ?? obj.point ?? obj.planet, obj.junction ?? signName(obj.sign), formatDeg(obj), obj.edge ?? obj.type, obj.diagnostic_flag]
         .filter(Boolean)
         .join(' ');
     }).filter(Boolean);
     if (items.length) out.push(`Gandanta flags: ${items.join('; ')}`);
   } else if (gandanta && typeof gandanta === 'object' && !Array.isArray(gandanta)) {
     const gObj = asRecord(gandanta);
-    if (gObj.active === false) {
+    if (Array.isArray(gObj.flagged) || Array.isArray(gObj.near_boundary)) {
+      const flaggedItems = (Array.isArray(gObj.flagged) ? gObj.flagged : []).map((p: unknown) => {
+        const obj = asRecord(p);
+        return [
+          obj.body ?? obj.planet ?? obj.point,
+          signName(obj.sign),
+          formatDeg(obj),
+          obj.edge,
+          obj.diagnostic_flag ? `(${obj.diagnostic_flag})` : undefined,
+        ].filter(Boolean).join(' ');
+      }).filter(Boolean);
+      const nearItems = (Array.isArray(gObj.near_boundary) ? gObj.near_boundary : []).map((p: unknown) => {
+        const obj = asRecord(p);
+        const dist = typeof obj.distance_to_band_deg === 'number' ? `${obj.distance_to_band_deg.toFixed(2)}° from band` : undefined;
+        return [obj.body ?? obj.planet ?? obj.point, signName(obj.sign), formatDeg(obj), dist].filter(Boolean).join(' ');
+      }).filter(Boolean);
+      const segments: string[] = [];
+      segments.push(flaggedItems.length ? flaggedItems.join('; ') : 'none flagged');
+      if (nearItems.length) segments.push(`near-boundary: ${nearItems.join('; ')}`);
+      out.push(`Gandanta flags: ${segments.join(' | ')}`);
+    } else if (gObj.active === false) {
       out.push('Gandanta flags: none active');
     } else if (Array.isArray(gObj.points) && gObj.points.length) {
-      out.push(`Gandanta flags: ${gObj.points.map((p: unknown) => (typeof p === 'string' ? p : JSON.stringify(p))).join('; ')}`);
+      const flaggedOnly = gObj.points.filter((p: unknown) => typeof p === 'string' || asRecord(p).in_gandanta === true);
+      if (flaggedOnly.length) {
+        out.push(`Gandanta flags: ${flaggedOnly.map((p: unknown) => {
+          if (typeof p === 'string') return p;
+          const obj = asRecord(p);
+          return [obj.body ?? obj.planet, signName(obj.sign), formatDeg(obj), obj.edge, obj.diagnostic_flag].filter(Boolean).join(' ');
+        }).join('; ')}`);
+      } else {
+        out.push('Gandanta flags: none flagged');
+      }
     } else if (includeHonestEmptyGaps) {
       gaps.push('Gandanta flags');
     }
@@ -214,20 +342,38 @@ function summariseVedicLineageAnchors(r: AnyRecord, includeHonestEmptyGaps: bool
     gaps.push('Gandanta flags');
   }
 
-  // 5. Parashara → Jaimini Arudhas (AL/A7/UL/A4)
-  const arudhas = asRecord(r.arudhas ?? r.arudha_padas);
+  // 5. Parashara → Jaimini Arudhas (AL/A7/UL/A4) (v1 arudhas_parashara_jaimini + fallbacks)
+  const arudhas = asRecord(r.arudhas_parashara_jaimini ?? r.arudhas ?? r.arudha_padas);
   const arudhaKeys = ['AL', 'A7', 'UL', 'A4'] as const;
   const presentArudhas: string[] = [];
   const missingArudhas: string[] = [];
   for (const key of arudhaKeys) {
     const raw = arudhas[key] ?? arudhas[key.toLowerCase()];
     if (typeof raw === 'string' && raw.trim()) {
-      presentArudhas.push(`${key} ${raw.trim()}`);
+      presentArudhas.push(`${key} ${signName(raw) ?? raw.trim()}`);
+    } else if (typeof raw === 'number') {
+      const s = signName(raw);
+      if (s) presentArudhas.push(`${key} ${s}`);
+      else missingArudhas.push(key);
     } else if (raw && typeof raw === 'object') {
       const a = asRecord(raw);
-      const parts = [a.sign, a.house ? `H${a.house}` : undefined, a.lord ? `lord ${a.lord}` : undefined].filter(Boolean);
-      if (parts.length) presentArudhas.push(`${key} ${parts.join(' ')}`);
-      else missingArudhas.push(key);
+      if (a.jaimini && typeof a.jaimini === 'object') {
+        const j = asRecord(a.jaimini);
+        const p = asRecord(a.parashara);
+        const jSign = signName(j.sign);
+        const pSign = signName(p.sign);
+        const parts = [
+          jSign,
+          j.house ? `H${j.house}` : undefined,
+          p.house || p.lord ? `(Parashara H${p.house ?? '?'} ${pSign ?? ''} lord ${p.lord ?? '?'})`.replace(/\s+/g, ' ') : undefined,
+        ].filter(Boolean);
+        if (parts.length) presentArudhas.push(`${key} ${parts.join(' ')}`);
+        else missingArudhas.push(key);
+      } else {
+        const parts = [signName(a.sign), a.house ? `H${a.house}` : undefined, a.lord ? `lord ${a.lord}` : undefined].filter(Boolean);
+        if (parts.length) presentArudhas.push(`${key} ${parts.join(' ')}`);
+        else missingArudhas.push(key);
+      }
     } else {
       missingArudhas.push(key);
     }
@@ -239,28 +385,59 @@ function summariseVedicLineageAnchors(r: AnyRecord, includeHonestEmptyGaps: bool
     gaps.push('Parashara → Jaimini Arudhas (AL/A7/UL/A4)');
   }
 
-  // 6. D10 Jupiter sign niche
-  const d10Jup = r.d10_jupiter ?? asRecord(r.d10).jupiter ?? asRecord(r.dashamsa).jupiter;
+  // 6. D10 Jupiter sign niche (v1 specialization_niche.d10_jupiter.{sign, lookup} + fallbacks)
+  const specNiche = asRecord(r.specialization_niche);
+  const d10Jup = specNiche.d10_jupiter ?? r.d10_jupiter ?? asRecord(r.d10).jupiter ?? asRecord(r.dashamsa).jupiter;
   if (typeof d10Jup === 'string' && d10Jup.trim()) {
     out.push(`D10 Jupiter sign niche: ${d10Jup.trim()}`);
   } else if (d10Jup && typeof d10Jup === 'object') {
     const dj = asRecord(d10Jup);
-    const parts = [dj.sign, dj.house ? `H${dj.house}` : undefined, dj.dignity, dj.niche ? `niche: ${dj.niche}` : undefined].filter(Boolean);
-    if (parts.length) out.push(`D10 Jupiter sign niche: ${parts.join(' — ')}`);
-    else if (includeHonestEmptyGaps) gaps.push('D10 Jupiter sign niche');
+    const lookup = asRecord(dj.lookup);
+    const d10Sign = signName(lookup.sign ?? dj.sign);
+    const nicheVal = lookup.niche !== undefined ? lookup.niche : dj.niche;
+    const statusVal = typeof lookup.status === 'string' ? lookup.status : typeof dj.status === 'string' ? dj.status : undefined;
+    if (d10Sign || nicheVal || statusVal) {
+      if (nicheVal === null || statusVal === 'open-unconfirmed') {
+        out.push(`D10 Jupiter sign niche: ${d10Sign ?? 'unknown'} — status ${statusVal ?? 'open-unconfirmed'} (niche open-unconfirmed; do not invent)`);
+      } else {
+        const parts = [
+          d10Sign,
+          dj.house ? `H${dj.house}` : undefined,
+          dj.dignity,
+          statusVal ? `status ${statusVal}` : undefined,
+          nicheVal ? `niche: ${nicheVal}` : undefined,
+        ].filter(Boolean);
+        out.push(`D10 Jupiter sign niche: ${parts.join(' — ')}`);
+      }
+    } else if (includeHonestEmptyGaps) {
+      gaps.push('D10 Jupiter sign niche');
+    }
   } else if (includeHonestEmptyGaps) {
     gaps.push('D10 Jupiter sign niche');
   }
 
-  // 7. 5th-lord axis
+  // 7. 5th-lord axis (v1 specialization_niche.fifth_lords[] + fallbacks)
+  const fifthLordsArr = Array.isArray(specNiche.fifth_lords) ? specNiche.fifth_lords : null;
   const fifthAxis = r.fifth_lord_axis ?? r.fifth_lord;
-  if (typeof fifthAxis === 'string' && fifthAxis.trim()) {
+  if (fifthLordsArr && fifthLordsArr.length > 0) {
+    const fifthHouseSign = signName(specNiche.fifth_house_sign);
+    const entries = fifthLordsArr.map((fl: unknown) => {
+      const f = asRecord(fl);
+      return [
+        f.body ?? f.lord,
+        signName(f.sign),
+        f.house ? `H${f.house}` : undefined,
+        f.axis_signal ? `(${f.axis_signal})` : undefined,
+      ].filter(Boolean).join(' ');
+    }).filter(Boolean);
+    out.push(`5th-lord axis${fifthHouseSign ? ` (5th house ${fifthHouseSign})` : ''}: ${entries.join('; ')}`);
+  } else if (typeof fifthAxis === 'string' && fifthAxis.trim()) {
     out.push(`5th-lord axis: ${fifthAxis.trim()}`);
   } else if (fifthAxis && typeof fifthAxis === 'object') {
     const fa = asRecord(fifthAxis);
     const parts = [
       fa.lord ? `lord ${fa.lord}` : undefined,
-      fa.sign,
+      signName(fa.sign),
       fa.house ? `H${fa.house}` : undefined,
       fa.axis ? `axis ${fa.axis}` : undefined,
       fa.notes,
@@ -271,52 +448,103 @@ function summariseVedicLineageAnchors(r: AnyRecord, includeHonestEmptyGaps: bool
     gaps.push('5th-lord axis');
   }
 
-  // 8. Personal Akshaya Tritiya
+  // 8. Personal Akshaya Tritiya (v1 jupiter_sign/third_from_jupiter_sign/lord/active_md_or_ad/active_pd/pratyantardasha_scope + fallbacks)
   const at = r.personal_akshaya_tritiya ?? r.akshaya_tritiya;
   if (typeof at === 'string' && at.trim()) {
     out.push(`Personal Akshaya Tritiya: ${at.trim()}`);
   } else if (at && typeof at === 'object') {
     const a = asRecord(at);
-    const parts = [
-      a.sun_sign ? `Sun ${a.sun_sign}` : undefined,
-      a.moon_sign ? `Moon ${a.moon_sign}` : undefined,
-      a.tithi,
-      a.window ?? a.dates,
-      a.notes,
-    ].filter(Boolean);
-    if (parts.length) out.push(`Personal Akshaya Tritiya: ${parts.join('; ')}`);
-    else if (includeHonestEmptyGaps) gaps.push('Personal Akshaya Tritiya');
+    const jupS = signName(a.jupiter_sign);
+    const thirdS = signName(a.third_from_jupiter_sign);
+    if (jupS || thirdS || a.lord) {
+      const parts = [
+        jupS ? `Jupiter ${jupS}` : undefined,
+        thirdS ? `3rd-from-Jupiter ${thirdS}` : undefined,
+        a.lord ? `lord ${a.lord}` : undefined,
+        typeof a.active_md_or_ad === 'boolean' ? `active MD/AD ${a.active_md_or_ad ? 'yes' : 'no'}` : undefined,
+        typeof a.active_pd === 'boolean' ? `active PD ${a.active_pd ? 'yes' : 'no'}` : undefined,
+        a.pratyantardasha_scope ? `pratyantardasha_scope: ${a.pratyantardasha_scope}` : undefined,
+      ].filter(Boolean);
+      out.push(`Personal Akshaya Tritiya: ${parts.join('; ')}`);
+    } else {
+      const parts = [
+        a.sun_sign ? `Sun ${signName(a.sun_sign)}` : undefined,
+        a.moon_sign ? `Moon ${signName(a.moon_sign)}` : undefined,
+        a.tithi,
+        a.window ?? a.dates,
+        a.notes,
+      ].filter(Boolean);
+      if (parts.length) out.push(`Personal Akshaya Tritiya: ${parts.join('; ')}`);
+      else if (includeHonestEmptyGaps) gaps.push('Personal Akshaya Tritiya');
+    }
   } else if (includeHonestEmptyGaps) {
     gaps.push('Personal Akshaya Tritiya');
   }
 
-  // 9. Kala Chakra AK↔DK synastry
+  // 9. Kala Chakra AK↔DK synastry (v1 default_7_graha / variant_8_graha_visti + fallbacks)
   const kc = r.kala_chakra_synastry ?? r.kala_chakra;
   if (typeof kc === 'string' && kc.trim()) {
     out.push(`Kala Chakra AK↔DK synastry: ${kc.trim()}`);
   } else if (kc && typeof kc === 'object') {
     const k = asRecord(kc);
-    const parts = [
-      k.ak_to_dk ? `AK→DK ${k.ak_to_dk}` : undefined,
-      k.dk_to_ak ? `DK→AK ${k.dk_to_ak}` : undefined,
-      k.direction ? `direction ${k.direction}` : undefined,
-      k.asymmetry ? `asymmetry: ${k.asymmetry}` : undefined,
-      k.notes,
-    ].filter(Boolean);
-    if (parts.length) out.push(`Kala Chakra AK↔DK synastry: ${parts.join('; ')}`);
-    else if (includeHonestEmptyGaps) gaps.push('Kala Chakra AK↔DK synastry');
+    if (k.default_7_graha || k.variant_8_graha_visti || Array.isArray(k.links)) {
+      const schemeParts = [
+        k.default_7_graha ? summariseKalaChakraScheme('7-graha default', k.default_7_graha) : undefined,
+        k.variant_8_graha_visti ? summariseKalaChakraScheme('8-graha Visti variant', k.variant_8_graha_visti) : undefined,
+        !k.default_7_graha && !k.variant_8_graha_visti && Array.isArray(k.links) ? summariseKalaChakraScheme(String(k.scheme ?? 'synastry'), k) : undefined,
+      ].filter(Boolean);
+      if (schemeParts.length) out.push(`Kala Chakra AK↔DK synastry: ${schemeParts.join(' | ')}`);
+      else if (includeHonestEmptyGaps) gaps.push('Kala Chakra AK↔DK synastry');
+    } else {
+      const parts = [
+        k.ak_to_dk ? `AK→DK ${k.ak_to_dk}` : undefined,
+        k.dk_to_ak ? `DK→AK ${k.dk_to_ak}` : undefined,
+        k.direction ? `direction ${k.direction}` : undefined,
+        k.asymmetry ? `asymmetry: ${k.asymmetry}` : undefined,
+        k.notes,
+      ].filter(Boolean);
+      if (parts.length) out.push(`Kala Chakra AK↔DK synastry: ${parts.join('; ')}`);
+      else if (includeHonestEmptyGaps) gaps.push('Kala Chakra AK↔DK synastry');
+    }
   } else if (includeHonestEmptyGaps) {
     gaps.push('Kala Chakra AK↔DK synastry');
   }
 
-  // 10. Dated MD/AD/PD snapshots
+  // 10. Optional v1 pair/bundle layers: cross_chart_arudhas, dig_vs_kala_chakra, longevity_selector
+  if (Array.isArray(r.cross_chart_arudhas) && r.cross_chart_arudhas.length > 0) {
+    const locks = r.cross_chart_arudhas.map((item: unknown) => {
+      const c = asRecord(item);
+      return `${c.from_subject ?? '?'} ${c.arudha ?? '?'} (${signName(c.sign) ?? '?'}) -> ${c.to_subject ?? '?'} H${c.in_partner_house ?? '?'}${c.stability ? ` [${c.stability}]` : ''}`;
+    });
+    out.push(`Cross-chart Arudha locks: ${locks.join('; ')}`);
+  }
+
+  if (Array.isArray(r.dig_vs_kala_chakra) && r.dig_vs_kala_chakra.length > 0) {
+    const wheel = r.dig_vs_kala_chakra.map((d: unknown) => {
+      const e = asRecord(d);
+      return `${e.direction}: Dig=${e.dig_graha}/Kala=${e.kala_graha}${e.kala_opposite ? `(opp ${e.kala_opposite})` : ''}`;
+    });
+    out.push(`Dig vs Kala Chakra wheel: ${wheel.join('; ')}`);
+  }
+
+  if (r.longevity_selector && typeof r.longevity_selector === 'object') {
+    const ls = asRecord(r.longevity_selector);
+    out.push(`Longevity selector: ${ls.status ?? 'spec-only-not-emitted'} (${ls.guardrail ?? 'non-medical-non-mortality'}; never emit lifespan, tier, or death prediction)`);
+  }
+
+  // 11. Dated MD/AD/PD snapshots
   const dasha = asRecord(r.dasha_snapshot ?? r.current_period ?? r.vimshottari);
   const dashaParts: string[] = [];
   for (const level of ['mahadasha', 'antardasha', 'pratyantardasha'] as const) {
-    const p = asRecord(dasha[level]);
-    if (p.planet) {
-      const range = p.start || p.end ? ` ${fmtDate(p.start) || '?'}→${fmtDate(p.end) || '?'}` : '';
-      dashaParts.push(`${level} ${p.planet}${range}`);
+    const rawLevel = dasha[level];
+    if (typeof rawLevel === 'string' && rawLevel.trim()) {
+      dashaParts.push(`${level} ${rawLevel.trim()}`);
+    } else {
+      const p = asRecord(rawLevel);
+      if (p.planet) {
+        const range = p.start || p.end ? ` ${fmtDate(p.start) || '?'}→${fmtDate(p.end) || '?'}` : '';
+        dashaParts.push(`${level} ${p.planet}${range}`);
+      }
     }
   }
   if (dashaParts.length) {
@@ -335,13 +563,15 @@ function summariseVedicLineageAnchors(r: AnyRecord, includeHonestEmptyGaps: bool
 
 function summariseVedicKundali(r: AnyRecord): string[] {
   const l = asRecord(r.lagna);
+  const lagnaSign = signName(l.sign ?? r.lagna_sign ?? r.lagna) ?? String(l.sign);
+  const lagnaDeg = l.deg_str ?? formatDeg(l) ?? String(l.deg_str);
   const out = [`Ayanamsa ${r.ayanamsa}; houses ${r.house_system}; birth-time confidence ${r.birth_time_confidence}`,
-    `Lagna ${l.sign} ${l.deg_str}; lord ${l.lord ?? 'not supplied'}; element ${l.element ?? 'not supplied'}; nakshatra ${l.nakshatra} pada ${l.pada}`];
+    `Lagna ${lagnaSign} ${lagnaDeg}; lord ${l.lord ?? 'not supplied'}; element ${l.element ?? 'not supplied'}; nakshatra ${l.nakshatra} pada ${l.pada}`];
   const houses = deriveWholeSignHouses(r);
   if (houses.length) out.push(`Derived whole-sign house signs (count lagna sign as house 1; arithmetic from matching sign_index and longitude, not additional engine output): ${houses.join('; ')}. Do not infer an unsupplied house ruler or meaning from this table.`);
   for (const [name, raw] of Object.entries(asRecord(r.planets))) {
     const p = asRecord(raw);
-    out.push(`${name}: longitude ${p.longitude}; ${p.sign} ${p.deg_str}; house ${p.house}; nakshatra ${p.nakshatra} pada ${p.pada}; retrograde ${p.retrograde}`);
+    out.push(`${name}: longitude ${p.longitude}; ${signName(p.sign) ?? p.sign} ${p.deg_str}; house ${p.house}; nakshatra ${p.nakshatra} pada ${p.pada}; retrograde ${p.retrograde}`);
     out.push(`${name} source labels: sign lord ${p.sign_lord ?? 'not supplied'}; nakshatra lord ${p.nakshatra_lord ?? 'not supplied'}; dignity ${p.dignity ?? 'not supplied'}`);
   }
   const lineageAnchors = summariseVedicLineageAnchors(r, false);
@@ -350,10 +580,32 @@ function summariseVedicKundali(r: AnyRecord): string[] {
 }
 
 function summariseVedicLineage(r: AnyRecord): string[] {
+  // Support top-level noesis.vedic-lineage.v1 pair bundles containing `profiles[]`
+  if (Array.isArray(r.profiles) && r.profiles.length > 0) {
+    const out: string[] = [];
+    if (r.schema) out.push(`Schema ${r.schema} (default karaka scheme: ${r.default_karaka_scheme ?? '7-graha'})`);
+    for (const rawProfile of r.profiles) {
+      const p = asRecord(rawProfile);
+      const profileSummary = summariseVedicLineage(p);
+      out.push(`Profile ${p.id ?? '?'}: ${profileSummary.join('; ')}`);
+    }
+    const bundleAnchors = summariseVedicLineageAnchors(
+      {
+        kala_chakra_synastry: r.kala_chakra_synastry,
+        cross_chart_arudhas: r.cross_chart_arudhas,
+        dig_vs_kala_chakra: r.dig_vs_kala_chakra,
+        longevity_selector: r.longevity_selector,
+      },
+      false,
+    );
+    if (bundleAnchors.length) out.push(...bundleAnchors);
+    return out;
+  }
+
   const out: string[] = [];
   const l = asRecord(r.lagna);
-  const lagnaSign = typeof r.lagna === 'string' ? r.lagna : l.sign ?? r.lagna_sign;
-  const lagnaDeg = l.deg_str ?? (typeof l.degree === 'number' ? `${l.degree.toFixed(2)}°` : r.lagna_degree);
+  const lagnaSign = signName(r.lagna) ?? signName(r.lagna_sign);
+  const lagnaDeg = formatDeg(l) ?? (typeof r.lagna_degree === 'string' ? r.lagna_degree : typeof r.lagna_degree === 'number' ? `${r.lagna_degree.toFixed(2)}°` : undefined);
   if (lagnaSign) {
     const parts = [
       `Lagna ${lagnaSign}${lagnaDeg ? ` ${lagnaDeg}` : ''}`,

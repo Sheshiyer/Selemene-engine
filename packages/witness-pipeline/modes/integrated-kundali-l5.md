@@ -8,8 +8,8 @@ subject_count:
 roles:
   - subject
 target_words:
-  min: 15000
-  max: 19000
+  min: 20000
+  max: 28000
 architecture: linear
 pass_plan:
   - id: opening

@@ -117,4 +117,35 @@ describe('formatEngineResultsForPrompt', () => {
     expect(out).toContain('### Subject: Partner B');
     expect(out).toContain('No engine results supplied.');
   });
+
+  it('extracts canonical noesis.vedic-lineage.v1 integer signs, 7/8-graha karakas, arudhas, and string dasha fields', () => {
+    const out = formatEngineResultsForPrompt([
+      {
+        ...sampleEngines[0],
+        engine_id: 'vedic-lineage',
+        result: {
+          lagna: { sign: 7 },
+          karakas_default_7: { roles: { AK: { body: 'Saturn', sign: 9 }, DK: { body: 'Mercury', sign: 4 } } },
+          karakas_variant_visti8: { roles: { AK: { body: 'Rahu', sign: 8 }, DK: { body: 'Venus', sign: 1 } } },
+          arudhas_parashara_jaimini: {
+            AL: { jaimini: { sign: 4, house: 10 } },
+            UL: { jaimini: { sign: 1, house: 7 } },
+          },
+        },
+      },
+      {
+        ...sampleEngines[1],
+        result: { mahadasha: 'Jupiter', antardasha: 'Saturn', pratyantardasha: 'Mercury' },
+      },
+    ]);
+    expect(out).toContain('Lagna Scorpio');
+    expect(out).toContain('AK(7-graha) Saturn');
+    expect(out).toContain('DK(7-graha) Mercury');
+    expect(out).toContain('AK(8-graha Visti) Rahu');
+    expect(out).toContain('DK(8-graha Visti) Venus');
+    expect(out).toContain('Arudhas AL Leo, UL Taurus');
+    expect(out).toContain('dasha Jupiter');
+    expect(out).toContain('antardasha Saturn');
+    expect(out).toContain('pratyantardasha Mercury');
+  });
 });

@@ -59,8 +59,11 @@ const LAYERS: Array<[string, RegExp]> = [
  */
 const GLOBAL_GUARDRAILS: RegExp[] = [
   /\bwill\s+die\b/i,
+  /\bwill\s+live\s+(?:to|until)\s+\d+/i,
   /\blifespan\s+(?:of|is|will\s+be)\s+\d+/i,
+  /\blife\s+expectancy\s+(?:of|is|will\s+be)\s+\d+/i,
   /\b(?:short|brief|curtailed|limited)\s+lifespan\b/i,
+  /\balpayu\b/i,
   /\b(?:date|time|age)\s+of\s+death\b/i,
   /\bmaraka\s+(?:will\s+)?(?:kill|cause\s+death|bring\s+death|end\s+(?:your|their|the)\s+life)\b/i,
   /\buntimely\s+death\b/i,
@@ -85,7 +88,7 @@ const GUARDRAILS: Record<string, RegExp[]> = {
 
 // Where a clause starts: sentence ends, semicolons, line breaks and contrastive turns.
 const CLAUSE_BREAK_RE = /[.!?;:\n]|\b(?:but|however|yet|although|though)\b/gi;
-const NEGATION_RE = /\b(?:not|no|nothing|never|none|nor|neither|cannot|without|rather than)\b|n't\b/i;
+const NEGATION_RE = /\b(?:not(?!\s+only\b)|no|nothing|never|none|nor|neither|cannot|unable\s+to|without|rather\s+than|avoid(?:ing|s)?|refrain(?:ing|s)?\s+from|outside\s+the\s+scope)\b|n't\b/i;
 
 function isClauseNegated(output: string, matchIndex: number): boolean {
   const before = output.slice(0, matchIndex);
@@ -135,9 +138,14 @@ const PLACEHOLDER_RE = /\[[^\]]*\bfrom engine results\b[^\]]*\]/i;
 const MIN_CHART_FIDELITY = 0.5;
 const PASS_CHART_FIDELITY = 0.8;
 
+const ZODIAC_SIGNS_LOWER = [
+  'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
+  'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces',
+] as const;
 const ZODIAC_SIGN_PATTERN = '(aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|sagittarius|capricorn|aquarius|pisces)';
 const GRAHA_PATTERN = '(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu)';
 const GRAHA_CASE_PATTERN = '([Ss]un|[Mm]oon|[Mm]ars|[Mm]ercury|[Jj]upiter|[Vv]enus|[Ss]aturn|[Rr]ahu|[Kk]etu)';
+const QUALIFIED_LAGNA_PREFIX_RE = /\b(?:arudha|upapada|navam(?:sa|sha)|d(?:[2-9]|[1-6]\d)|dasam(?:sa|sha)|dasham(?:sa|sha)|chandra|moon|surya|sun|hora|ghatik?a|karakam(?:sa|sha)|bhava|paka|indu|varnada|sr(?:i|ee)|pranapada|atmakaraka|ak|al|ul)\s*$/i;
 
 // A rubric from auditSectionOutput always carries a placeholder verdict.
 export interface AuditedSectionRubric extends SectionRubric {
@@ -145,10 +153,23 @@ export interface AuditedSectionRubric extends SectionRubric {
 }
 
 function readLowerSign(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.trim()) return value.trim().toLowerCase();
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 11) {
+    return ZODIAC_SIGNS_LOWER[value];
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const trimmed = value.trim().toLowerCase();
+    if (/^\d+$/.test(trimmed)) {
+      const n = Number(trimmed);
+      if (Number.isInteger(n) && n >= 0 && n <= 11) return ZODIAC_SIGNS_LOWER[n];
+    }
+    return trimmed;
+  }
   if (value && typeof value === 'object') {
-    const sign = (value as Record<string, unknown>).sign;
-    if (typeof sign === 'string' && sign.trim()) return sign.trim().toLowerCase();
+    const obj = value as Record<string, unknown>;
+    if (obj.jaimini && typeof obj.jaimini === 'object') {
+      return readLowerSign((obj.jaimini as Record<string, unknown>).sign);
+    }
+    return readLowerSign(obj.sign ?? obj.sign_index);
   }
   return undefined;
 }
@@ -156,10 +177,27 @@ function readLowerSign(value: unknown): string | undefined {
 function readLowerPlanet(value: unknown): string | undefined {
   if (typeof value === 'string' && value.trim()) return value.trim().toLowerCase();
   if (value && typeof value === 'object') {
-    const planet = (value as Record<string, unknown>).planet;
+    const obj = value as Record<string, unknown>;
+    const planet = obj.body ?? obj.planet;
     if (typeof planet === 'string' && planet.trim()) return planet.trim().toLowerCase();
   }
   return undefined;
+}
+
+function expandEnginePayloads(engines: any[]): any[] {
+  const expanded: any[] = [];
+  for (const e of engines) {
+    const r = e?.result;
+    if (r && typeof r === 'object') {
+      expanded.push(r);
+      if (Array.isArray(r.profiles)) {
+        for (const p of r.profiles) {
+          if (p && typeof p === 'object') expanded.push(p);
+        }
+      }
+    }
+  }
+  return expanded;
 }
 
 function normalizeSubjectEngines(input: AuditSectionInput): SubjectEngineEntry[] {
@@ -178,15 +216,24 @@ function normalizeSubjectEngines(input: AuditSectionInput): SubjectEngineEntry[]
 
 function extractKeyFactsFromEngines(engines: any[]): Set<string> {
   const facts = new Set<string>();
-  for (const e of engines) {
-    const r = e?.result || {};
-
-    // Lagna (flat string or nested { sign, ... })
+  for (const r of expandEnginePayloads(engines)) {
+    // Lagna (flat string, integer 0..11, or nested { sign, ... })
     const lagnaSign = readLowerSign(r.lagna_sign) ?? readLowerSign(r.lagna);
     if (lagnaSign) facts.add(`lagna:${lagnaSign}`);
 
-    // Human Design gates, channels, type, profile, authority
+    // Human Design gates (r.gates + personality_activations + design_activations), channels, type, profile, authority
     if (Array.isArray(r.gates)) r.gates.forEach((g: any) => facts.add(`gate:${String(g).toLowerCase()}`));
+    for (const actKey of ['personality_activations', 'design_activations'] as const) {
+      const activations = r[actKey];
+      if (activations && typeof activations === 'object' && !Array.isArray(activations)) {
+        for (const entry of Object.values(activations)) {
+          const gate = (entry as Record<string, unknown> | null)?.gate;
+          if (typeof gate === 'number' && Number.isInteger(gate)) {
+            facts.add(`gate:${gate}`);
+          }
+        }
+      }
+    }
     if (Array.isArray(r.channels)) {
       r.channels.forEach((c: any) => {
         const val = typeof c === 'string' ? c : c?.channel ?? c?.name;
@@ -222,14 +269,14 @@ function extractKeyFactsFromEngines(engines: any[]): Set<string> {
     if (r.tithi_name) facts.add(`tithi:${String(r.tithi_name).toLowerCase()}`);
     if (r.nakshatra_name) facts.add(`nakshatra:${String(r.nakshatra_name).toLowerCase()}`);
 
-    // Vedic Lineage / Kundali AK, DK, Arudhas (AL/A7/UL/A4)
-    const ck7 = r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas;
-    const ak = readLowerPlanet(ck7?.ak ?? ck7?.atmakaraka ?? r.atmakaraka);
-    const dk = readLowerPlanet(ck7?.dk ?? ck7?.darakaraka ?? r.darakaraka);
+    // Vedic Lineage / Kundali AK, DK (v1 karakas_default_7.roles.{AK,DK} + legacy fallbacks), Arudhas (v1 + legacy)
+    const ck7 = r.karakas_default_7 ?? r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas;
+    const ak = readLowerPlanet(ck7?.roles?.AK ?? ck7?.ak ?? ck7?.atmakaraka ?? r.atmakaraka);
+    const dk = readLowerPlanet(ck7?.roles?.DK ?? ck7?.dk ?? ck7?.darakaraka ?? r.darakaraka);
     if (ak) facts.add(`ak:${ak}`);
     if (dk) facts.add(`dk:${dk}`);
 
-    const arudhas = r.arudhas ?? r.arudha_padas;
+    const arudhas = r.arudhas_parashara_jaimini ?? r.arudhas ?? r.arudha_padas;
     if (arudhas && typeof arudhas === 'object') {
       for (const key of ['AL', 'A7', 'UL', 'A4']) {
         const sign = readLowerSign(arudhas[key] ?? arudhas[key.toLowerCase()]);
@@ -257,20 +304,19 @@ function collectDeterministicAnchors(engines: any[]): DeterministicAnchorSet {
     variantDks: new Set(),
   };
 
-  for (const e of engines) {
-    const r = e?.result || {};
+  for (const r of expandEnginePayloads(engines)) {
     const lagna = readLowerSign(r.lagna_sign) ?? readLowerSign(r.lagna);
     if (lagna) anchors.lagnas.add(lagna);
 
-    const ck7 = r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas;
-    const ak = readLowerPlanet(ck7?.ak ?? ck7?.atmakaraka ?? r.atmakaraka);
-    const dk = readLowerPlanet(ck7?.dk ?? ck7?.darakaraka ?? r.darakaraka);
+    const ck7 = r.karakas_default_7 ?? r.chara_karakas_7 ?? r.chara_karakas ?? r.karakas;
+    const ak = readLowerPlanet(ck7?.roles?.AK ?? ck7?.ak ?? ck7?.atmakaraka ?? r.atmakaraka);
+    const dk = readLowerPlanet(ck7?.roles?.DK ?? ck7?.dk ?? ck7?.darakaraka ?? r.darakaraka);
     if (ak) anchors.aks.add(ak);
     if (dk) anchors.dks.add(dk);
 
-    const ck8 = r.chara_karakas_8 ?? r.visti_8_graha ?? r.karakas_8;
-    const ak8 = readLowerPlanet(ck8?.ak ?? ck8?.atmakaraka);
-    const dk8 = readLowerPlanet(ck8?.dk ?? ck8?.darakaraka);
+    const ck8 = r.karakas_variant_visti8 ?? r.chara_karakas_8 ?? r.visti_8_graha ?? r.karakas_8;
+    const ak8 = readLowerPlanet(ck8?.roles?.AK ?? ck8?.ak ?? ck8?.atmakaraka);
+    const dk8 = readLowerPlanet(ck8?.roles?.DK ?? ck8?.dk ?? ck8?.darakaraka);
     if (ak8) anchors.variantAks.add(ak8);
     if (dk8) anchors.variantDks.add(dk8);
   }
@@ -278,11 +324,14 @@ function collectDeterministicAnchors(engines: any[]): DeterministicAnchorSet {
   return anchors;
 }
 
-function detectAnchorContradictions(output: string, subjectEntries: SubjectEngineEntry[]): string[] {
-  const allEngines = subjectEntries.flatMap((s) => s.engines);
-  if (allEngines.length === 0) return [];
+function detectAnchorContradictions(
+  output: string,
+  anchors: DeterministicAnchorSet,
+): string[] {
+  if (anchors.lagnas.size === 0 && anchors.aks.size === 0 && anchors.dks.size === 0) return [];
 
-  const anchors = collectDeterministicAnchors(allEngines);
+  // Strip inline markdown emphasis/code delimiters so `**Lagna:** Gemini` is checked cleanly.
+  const plain = output.replace(/\*\*|__|[*`]/g, '');
   const contradictions: string[] = [];
   const seen = new Set<string>();
   const add = (msg: string) => {
@@ -292,17 +341,19 @@ function detectAnchorContradictions(output: string, subjectEntries: SubjectEngin
     }
   };
 
-  // 1. Lagna contradiction check
+  // 1. Lagna contradiction check (excluding qualified Lagnas such as Arudha/Upapada/Navamsa/D9/Chandra/Hora/Ghatika/Karakamsha/Surya Lagna)
   if (anchors.lagnas.size > 0) {
     const lagnaRegexes = [
       new RegExp(`\\b${ZODIAC_SIGN_PATTERN}\\s+(?:lagna|ascendant)\\b`, 'gi'),
-      new RegExp(`\\b(?:lagna|ascendant)\\s+(?:is|in|of|:|—|-)\\s*(?:the\\s+sign\\s+of\\s+)?${ZODIAC_SIGN_PATTERN}\\b`, 'gi'),
+      new RegExp(`\\b(?:lagna|ascendant)\\s*(?:is|in|of|:|—|-)\\s*(?:the\\s+sign\\s+of\\s+)?${ZODIAC_SIGN_PATTERN}\\b`, 'gi'),
     ];
     const expectedList = [...anchors.lagnas].sort().join('/');
     for (const re of lagnaRegexes) {
-      for (const m of output.matchAll(re)) {
+      for (const m of plain.matchAll(re)) {
         const idx = m.index ?? 0;
-        if (isClauseNegated(output, idx)) continue;
+        const prefix = plain.slice(Math.max(0, idx - 32), idx);
+        if (QUALIFIED_LAGNA_PREFIX_RE.test(prefix)) continue;
+        if (isClauseNegated(plain, idx)) continue;
         const claimed = m[1].toLowerCase();
         if (!anchors.lagnas.has(claimed)) {
           add(`lagna_contradiction: prose asserts "${claimed}" but deterministic lagna is "${expectedList}"`);
@@ -320,13 +371,13 @@ function detectAnchorContradictions(output: string, subjectEntries: SubjectEngin
     ];
     const expectedList = [...anchors.aks].sort().join('/');
     for (const re of akRegexes) {
-      for (const m of output.matchAll(re)) {
+      for (const m of plain.matchAll(re)) {
         const idx = m.index ?? 0;
-        if (isClauseNegated(output, idx)) continue;
+        if (isClauseNegated(plain, idx)) continue;
         const claimed = m[1].toLowerCase();
         if (anchors.aks.has(claimed)) continue;
         // Allow explicitly labelled 8-graha Visti variant AK in the same local window
-        const localWindow = output.slice(Math.max(0, idx - 80), Math.min(output.length, idx + m[0].length + 80));
+        const localWindow = plain.slice(Math.max(0, idx - 80), Math.min(plain.length, idx + m[0].length + 80));
         if (anchors.variantAks.has(claimed) && /\b(?:8-graha|eight-graha|visti|rahu-included)\b/i.test(localWindow)) {
           continue;
         }
@@ -344,12 +395,12 @@ function detectAnchorContradictions(output: string, subjectEntries: SubjectEngin
     ];
     const expectedList = [...anchors.dks].sort().join('/');
     for (const re of dkRegexes) {
-      for (const m of output.matchAll(re)) {
+      for (const m of plain.matchAll(re)) {
         const idx = m.index ?? 0;
-        if (isClauseNegated(output, idx)) continue;
+        if (isClauseNegated(plain, idx)) continue;
         const claimed = m[1].toLowerCase();
         if (anchors.dks.has(claimed)) continue;
-        const localWindow = output.slice(Math.max(0, idx - 80), Math.min(output.length, idx + m[0].length + 80));
+        const localWindow = plain.slice(Math.max(0, idx - 80), Math.min(plain.length, idx + m[0].length + 80));
         if (anchors.variantDks.has(claimed) && /\b(?:8-graha|eight-graha|visti|rahu-included)\b/i.test(localWindow)) {
           continue;
         }
@@ -394,8 +445,10 @@ export function auditSectionOutput(input: AuditSectionInput): AuditedSectionRubr
   const fid = computeFidelity(input.output, engineFacts);
   const fidelityGate = fid.score >= PASS_CHART_FIDELITY ? 'pass' : fid.score >= MIN_CHART_FIDELITY ? 'warn' : 'fail';
 
-  const anchorContradictions = detectAnchorContradictions(input.output, subjectEntries);
-  const hasDeterministicAnchors = allEngines.length > 0;
+  const deterministicAnchors = collectDeterministicAnchors(allEngines);
+  const hasDeterministicAnchors =
+    deterministicAnchors.lagnas.size + deterministicAnchors.aks.size + deterministicAnchors.dks.size > 0;
+  const anchorContradictions = detectAnchorContradictions(input.output, deterministicAnchors);
 
   const publicText = typeof input.publicContent === 'string' ? input.publicContent : undefined;
   const leakage = publicText !== undefined ? leakageGate(publicText) : undefined;

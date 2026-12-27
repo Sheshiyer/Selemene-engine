@@ -99,7 +99,7 @@ const BLOCK_PATTERNS: LeakagePattern[] = [
   {
     id: 'engine_id_token',
     severity: 'block',
-    regex: /\b(vedic-kundali|human-design|gene-keys|vedic-clock|sacred-geometry|sigil-forge|face-reading|biofield|nadabrahman|numerology-full|panchanga|vimshottari|transits|biorhythm|enneagram|tarot|i-ching)\b/gi,
+    regex: /\b(vedic-kundali|vedic-lineage|human-design|gene-keys|vedic-clock|sacred-geometry|sigil-forge|face-reading|biofield|nadabrahman|numerology-full|panchanga|vimshottari|transits|biorhythm|enneagram|tarot|i-ching)\b/gi,
     // Skip the match if it is inside a fenced code block context (defensive).
     filter: (m, full) => !insideCodeFence(m.index, full),
   },

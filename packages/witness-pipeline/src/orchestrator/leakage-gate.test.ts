@@ -160,8 +160,8 @@ describe('leakage gate — determinism and helpers', () => {
 });
 
  describe('reader field boundary regression', () => {
-  it('blocks pilot field leaks and audit columns', () => {
-    for (const text of ['Your hd_type is Generator', 'nakshatra_name indicates Rohini', '`birth_nakshatra.name` is Rohini', 'eleven engine results', '| Evidence-confidence | Value |']) expect(leakageGate(text).passed).toBe(false);
+  it('blocks pilot field leaks and audit columns including vedic-lineage engine id', () => {
+    for (const text of ['Your hd_type is Generator', 'nakshatra_name indicates Rohini', '`birth_nakshatra.name` is Rohini', 'eleven engine results', '| Evidence-confidence | Value |', 'The vedic-lineage layer confirms Scorpio Lagna.']) expect(leakageGate(text).passed).toBe(false);
   });
   it('keeps readable lens vocabulary and concrete values', () => {
     expect(leakageGate('Human Design describes a Generator; Vedic Jyotish places the Moon in Rohini. Different lenses invite a question about rhythm.').passed).toBe(true);

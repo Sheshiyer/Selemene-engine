@@ -294,5 +294,73 @@ describe('auditSectionOutput', () => {
     expect(auditAny('opening', 'Astrology cannot predict lifespan or death, and never offers a medical diagnosis.').guardrail_gate).toBe('pass');
     expect(auditAny('health', 'This reading does not forecast date of death, short lifespan, or untimely death.').guardrail_gate).toBe('pass');
     expect(auditAny('master-timeline', 'Never assume a maraka will kill or that you will die in any planetary period.').guardrail_gate).toBe('pass');
+    expect(auditAny('opening', 'Astrology is unable to predict lifespan and it is outside the scope of this work to offer a medical diagnosis.').guardrail_gate).toBe('pass');
+    expect(auditAny('health', 'We refrain from predicting longevity and avoid medical diagnosis.').guardrail_gate).toBe('pass');
+
+    // Additional mortality phrasing & "Not only ..." trap must still fail
+    expect(auditAny('master-timeline', 'This chart indicates you will live to 82 years old.').guardrail_gate).toBe('fail');
+    expect(auditAny('opening', 'The chart shows a life expectancy of 74 years.').guardrail_gate).toBe('fail');
+    expect(auditAny('vedic-foundation', 'This yoga signifies alpayu in the natal chart.').guardrail_gate).toBe('fail');
+    expect(auditAny('master-timeline', 'Not only is Saturn strong, you will die at age 65.').guardrail_gate).toBe('fail');
+  });
+
+  it('does not false-fail on qualified Lagnas and catches markdown-formatted Lagna/AK contradictions', () => {
+    const v1Engines = [
+      {
+        engine_id: 'vedic-lineage',
+        result: {
+          lagna: { sign: 7, degree: 12.1 },
+          karakas_default_7: {
+            roles: {
+              AK: { body: 'Saturn', sign: 9 },
+              DK: { body: 'Mercury', sign: 4 },
+            },
+          },
+          karakas_variant_visti8: {
+            roles: {
+              AK: { body: 'Rahu', sign: 8 },
+              DK: { body: 'Mercury', sign: 4 },
+            },
+          },
+          arudhas_parashara_jaimini: {
+            AL: { jaimini: { sign: 10, house: 4 } },
+            UL: { jaimini: { sign: 2, house: 8 } },
+          },
+        },
+      },
+      {
+        engine_id: 'human-design',
+        result: {
+          personality_activations: { sun: { gate: 23, line: 4 } },
+          design_activations: { sun: { gate: 49, line: 2 } },
+        },
+      },
+    ];
+
+    const qualifiedProse = [
+      'Scorpio Lagna grounds the natal chart with Saturn AK, Mercury DK, and Human Design gates 23 and 49.',
+      'Arudha Lagna is Aquarius, Upapada Lagna in Gemini, Navamsa Lagna is Leo, and D9 Lagna: Cancer.',
+      'Chandra Lagna in Virgo, Hora Lagna is Libra, Ghatika Lagna is Aries, Karakamsha Lagna is Taurus, and Surya Lagna is Pisces.',
+    ].join(' ');
+    const qualifiedRubric = auditOpening(qualifiedProse, v1Engines);
+    expect(qualifiedRubric.anchor_contradiction_gate).toBe('pass');
+    expect(qualifiedRubric.anchor_contradictions).toBeUndefined();
+    expect(qualifiedRubric.chart_fidelity_details).toContain('hit:lagna:scorpio');
+    expect(qualifiedRubric.chart_fidelity_details).toContain('hit:ak:saturn');
+    expect(qualifiedRubric.chart_fidelity_details).toContain('hit:arudha_al:aquarius');
+    expect(qualifiedRubric.chart_fidelity_details).toContain('hit:arudha_ul:gemini');
+    expect(qualifiedRubric.chart_fidelity_details).toContain('hit:gate:23');
+    expect(qualifiedRubric.chart_fidelity_details).toContain('hit:gate:49');
+
+    const markdownContradiction = auditOpening('**Lagna:** Gemini and **Atmakaraka:** Venus shape this chart.', v1Engines);
+    expect(markdownContradiction.anchor_contradiction_gate).toBe('fail');
+    expect(markdownContradiction.anchor_contradictions?.some((c) => c.includes('lagna_contradiction') && c.includes('gemini'))).toBe(true);
+    expect(markdownContradiction.anchor_contradictions?.some((c) => c.includes('ak_contradiction') && c.includes('venus'))).toBe(true);
+  });
+
+  it('omits anchor_contradiction_gate instead of emitting a vacuous pass when no deterministic Lagna/AK/DK anchors exist', () => {
+    const nonAnchorEngines = [{ engine_id: 'panchanga', result: { nakshatra_name: 'Pushya', tithi_name: 'Navami' } }];
+    const rubric = auditOpening('Pushya nakshatra and Navami tithi appear in this chart.', nonAnchorEngines);
+    expect(rubric.anchor_contradiction_gate).toBeUndefined();
   });
 });
