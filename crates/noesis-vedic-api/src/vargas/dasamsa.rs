@@ -2,24 +2,34 @@
 //!
 //! FAPI-058: Implement D10 (Dasamsa) for career analysis
 
-use crate::birth_chart::types::{Planet, ZodiacSign};
+use crate::birth_chart::types::ZodiacSign;
 
-/// Calculate Dasamsa sign from longitude
+/// Epsilon for snapping IEEE-754 floating-point drift back to exact 3° D10 boundaries.
+const DASAMSA_BOUNDARY_EPSILON: f64 = 1e-12;
+
+/// Calculate Dasamsa sign from longitude.
+///
+/// Classical BPHS rule:
+/// - Odd signs (Aries, Gemini, Leo, Libra, Sagittarius, Aquarius): start from same sign.
+/// - Even signs (Taurus, Cancer, Virgo, Scorpio, Capricorn, Pisces): start from 9th from sign.
+/// - Each sign is divided into ten 3° divisions with boundary-safe normalization and `1e-12` snapping.
 pub fn calculate_dasamsa_sign(longitude: f64) -> ZodiacSign {
-    // Each dasamsa spans 3 degrees
-    let normalized = longitude.rem_euclid(360.0);
-    let rashi_num = ((normalized / 30.0) as u8) + 1;
-    let dasamsa_in_sign = ((normalized % 30.0) / 3.0) as u8;
-    
-    // For odd signs: start from same sign
-    // For even signs: start from 9th from that sign
-    let starting_sign = if rashi_num % 2 == 1 {
-        rashi_num
+    let rem = longitude.rem_euclid(360.0);
+    let normalized = if rem >= 360.0 { 0.0 } else { rem };
+    let rashi_idx = ((normalized / 30.0).floor() as u8).min(11);
+    let x = (normalized % 30.0) / 3.0;
+    let nearest = x.round();
+    let snapped = (x - nearest).abs() < DASAMSA_BOUNDARY_EPSILON;
+    let dasamsa_in_sign = ((if snapped { nearest } else { x }).floor() as u8).min(9);
+
+    // 0-indexed even rashi_idx == 1-indexed odd sign (Aries=0, Gemini=2, ...).
+    let starting_idx = if rashi_idx % 2 == 0 {
+        rashi_idx
     } else {
-        ((rashi_num - 1 + 8) % 12) + 1 // 9th from sign
+        (rashi_idx + 8) % 12 // 9th from sign
     };
-    
-    let final_sign = ((starting_sign - 1 + dasamsa_in_sign) % 12) + 1;
+
+    let final_sign = ((starting_idx + dasamsa_in_sign) % 12) + 1;
     ZodiacSign::from_number(final_sign).unwrap_or(ZodiacSign::Aries)
 }
 
@@ -52,7 +62,7 @@ pub enum CareerStrength {
 }
 
 /// Determine career field from Dasamsa
-pub fn suggest_career_field(dasamsa_ascendant: ZodiacSign, tenth_lord_sign: Option<ZodiacSign>) -> Vec<String> {
+pub fn suggest_career_field(dasamsa_ascendant: ZodiacSign, _tenth_lord_sign: Option<ZodiacSign>) -> Vec<String> {
     let mut fields = vec![];
     
     match dasamsa_ascendant {
@@ -102,12 +112,35 @@ mod tests {
 
     #[test]
     fn test_dasamsa_calculation() {
-        // Test that calculation produces valid signs
-        let sign = calculate_dasamsa_sign(45.0);
-        assert!(matches!(sign, ZodiacSign::Aries | ZodiacSign::Taurus | ZodiacSign::Gemini | 
-            ZodiacSign::Cancer | ZodiacSign::Leo | ZodiacSign::Virgo | ZodiacSign::Libra |
-            ZodiacSign::Scorpio | ZodiacSign::Sagittarius | ZodiacSign::Capricorn |
-            ZodiacSign::Aquarius | ZodiacSign::Pisces));
+        // Taurus (even sign 2) starts from 9th = Capricorn (10); 45° = Taurus 15° (division index 5)
+        // (10 - 1 + 5) % 12 + 1 = 3 = Gemini
+        assert_eq!(calculate_dasamsa_sign(45.0), ZodiacSign::Gemini);
+        // Cancer 29.76° (119.76°): even sign 4 starts from Pisces (12), div 9 -> Sagittarius
+        assert_eq!(calculate_dasamsa_sign(119.76), ZodiacSign::Sagittarius);
+        // Aries 1.41° (1.41°): odd sign 1 starts from Aries (1), div 0 -> Aries
+        assert_eq!(calculate_dasamsa_sign(1.41), ZodiacSign::Aries);
+    }
+
+    #[test]
+    fn test_dasamsa_all_120_boundaries_and_epsilon_snap() {
+        for rashi_idx in 0u8..12 {
+            let start = if rashi_idx % 2 == 0 {
+                rashi_idx
+            } else {
+                (rashi_idx + 8) % 12
+            };
+            for div in 0u8..10 {
+                let expected = ZodiacSign::from_number(((start + div) % 12) + 1).unwrap();
+                let boundary = (rashi_idx as f64) * 30.0 + (div as f64) * 3.0;
+                assert_eq!(calculate_dasamsa_sign(boundary), expected);
+                assert_eq!(calculate_dasamsa_sign(boundary + 1.5), expected);
+                if div > 0 {
+                    assert_eq!(calculate_dasamsa_sign(boundary - 1e-13), expected);
+                }
+            }
+        }
+        assert_eq!(calculate_dasamsa_sign(360.0), ZodiacSign::Aries);
+        assert_eq!(calculate_dasamsa_sign(-1e-16), ZodiacSign::Aries);
     }
 
     #[test]

@@ -124,6 +124,9 @@ pub mod birth_chart;
 // Vargas (divisional charts)
 pub mod vargas;
 
+// Deterministic noesis.vedic-lineage.v1 calculators
+pub mod lineage;
+
 // Progressions
 pub mod progressions;
 
