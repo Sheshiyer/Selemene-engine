@@ -1,10 +1,14 @@
 //! Planetary position calculation and dignity for Vedic biofield analysis
 //!
 //! Reuses `EphemerisCalculator` from engine-human-design for Swiss Ephemeris access.
+//! Positions are sidereal (Lahiri ayanamsa), as in the transits and panchanga
+//! engines: signs, and the dignities read from them, follow the Vedic zodiac.
 //! Implements simplified Shadbala-inspired strength scoring.
 
-use chrono::{DateTime, Utc};
-use engine_human_design::{EphemerisCalculator, HDPlanet};
+use chrono::{DateTime, Datelike, Timelike, Utc};
+use engine_human_design::{ephemeris::lock_ephemeris, EphemerisCalculator, HDPlanet};
+use libswisseph_sys::tuple_result::simple::{swe_get_ayanamsa_ut, swe_julday, swe_set_sid_mode};
+use libswisseph_sys::{SE_GREG_CAL, SE_SIDM_LAHIRI};
 use noesis_core::EngineError;
 
 /// Vedic planets used in biofield analysis (Navagraha)
@@ -172,6 +176,7 @@ impl std::fmt::Display for ZodiacSign {
 #[derive(Debug, Clone)]
 pub struct VedicPosition {
     pub planet: VedicPlanet,
+    /// Sidereal (Lahiri) ecliptic longitude, degrees in `[0, 360)`.
     pub longitude: f64,
     pub latitude: f64,
     pub speed: f64,
@@ -195,22 +200,56 @@ fn to_hd_planet(planet: VedicPlanet) -> HDPlanet {
     }
 }
 
-/// Calculate position for a single Vedic planet
-pub fn calculate_position(
+/// Lahiri ayanamsa in degrees at `datetime`: how far the tropical zodiac the
+/// ephemeris reports has drifted from the sidereal zodiac the Vedic signs use.
+fn lahiri_ayanamsa(datetime: &DateTime<Utc>) -> Result<f64, EngineError> {
+    // Sidereal mode is global state in the C library; the shared lock covers
+    // setting it and reading the ayanamsa as one step.
+    let _guard = lock_ephemeris().map_err(|_| {
+        EngineError::CalculationError(
+            "Swiss Ephemeris mutex poisoned during Lahiri ayanamsa".to_string(),
+        )
+    })?;
+    // SAFETY: plain values in, plain value out; no buffers or pointers.
+    let ayanamsa = unsafe {
+        let jd_ut = swe_julday(
+            datetime.year(),
+            datetime.month() as i32,
+            datetime.day() as i32,
+            datetime.hour() as f64
+                + datetime.minute() as f64 / 60.0
+                + datetime.second() as f64 / 3600.0,
+            SE_GREG_CAL as i32,
+        );
+        swe_set_sid_mode(SE_SIDM_LAHIRI as i32, 0.0, 0.0);
+        swe_get_ayanamsa_ut(jd_ut)
+    };
+    if !ayanamsa.is_finite() {
+        return Err(EngineError::CalculationError(
+            "Swiss Ephemeris returned an invalid Lahiri ayanamsa".to_string(),
+        ));
+    }
+    Ok(ayanamsa)
+}
+
+/// Sidereal position of one planet, given the ayanamsa for `datetime`.
+fn sidereal_position(
     calculator: &EphemerisCalculator,
     planet: VedicPlanet,
     datetime: &DateTime<Utc>,
+    ayanamsa: f64,
 ) -> Result<VedicPosition, EngineError> {
     let hd_planet = to_hd_planet(planet);
     let pos = calculator.get_planet_position(hd_planet, datetime)?;
+    let longitude = (pos.longitude - ayanamsa).rem_euclid(360.0);
 
-    let sign = ZodiacSign::from_longitude(pos.longitude);
-    let degree_in_sign = ZodiacSign::degree_in_sign(pos.longitude);
+    let sign = ZodiacSign::from_longitude(longitude);
+    let degree_in_sign = ZodiacSign::degree_in_sign(longitude);
     let is_retrograde = pos.speed < 0.0;
 
     Ok(VedicPosition {
         planet,
-        longitude: pos.longitude,
+        longitude,
         latitude: pos.latitude,
         speed: pos.speed,
         sign,
@@ -219,14 +258,24 @@ pub fn calculate_position(
     })
 }
 
-/// Calculate positions for all 9 Vedic planets
+/// Calculate the sidereal (Lahiri) position for a single Vedic planet
+pub fn calculate_position(
+    calculator: &EphemerisCalculator,
+    planet: VedicPlanet,
+    datetime: &DateTime<Utc>,
+) -> Result<VedicPosition, EngineError> {
+    sidereal_position(calculator, planet, datetime, lahiri_ayanamsa(datetime)?)
+}
+
+/// Calculate sidereal (Lahiri) positions for all 9 Vedic planets
 pub fn calculate_all_positions(
     calculator: &EphemerisCalculator,
     datetime: &DateTime<Utc>,
 ) -> Result<Vec<VedicPosition>, EngineError> {
+    let ayanamsa = lahiri_ayanamsa(datetime)?;
     VedicPlanet::all()
         .iter()
-        .map(|&planet| calculate_position(calculator, planet, datetime))
+        .map(|&planet| sidereal_position(calculator, planet, datetime, ayanamsa))
         .collect()
 }
 
@@ -690,6 +739,23 @@ mod tests {
         let pos = pos.unwrap();
         assert!((0.0..360.0).contains(&pos.longitude));
         assert!(!pos.is_retrograde, "Sun is never retrograde");
+    }
+
+    /// At the J2000 epoch the Sun is near 280° tropical (Capricorn) and,
+    /// with the Lahiri ayanamsa of about 23.9°, near 256.5° sidereal: the
+    /// Vedic sign is Sagittarius.
+    #[test]
+    fn signs_are_sidereal_not_tropical() {
+        use chrono::TimeZone;
+        let calc = EphemerisCalculator::new("");
+        let j2000 = Utc.with_ymd_and_hms(2000, 1, 1, 12, 0, 0).unwrap();
+        let sun = calculate_position(&calc, VedicPlanet::Sun, &j2000).unwrap();
+        assert_eq!(sun.sign, ZodiacSign::Sagittarius);
+        assert!(
+            (sun.longitude - 256.5).abs() < 0.5,
+            "sidereal Sun longitude was {}",
+            sun.longitude
+        );
     }
 
     #[test]

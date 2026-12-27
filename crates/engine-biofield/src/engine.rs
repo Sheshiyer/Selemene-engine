@@ -626,7 +626,8 @@ impl ConsciousnessEngine for BiofieldEngine {
                 birth_data.timezone
             );
             let transit_hour = input.current_time.format("%Y-%m-%d-%H").to_string();
-            let raw = format!("biofield:vedic:{}:{}", birth_str, transit_hour);
+            // "lahiri": entries cached before signs became sidereal are not reused.
+            let raw = format!("biofield:vedic:lahiri:{}:{}", birth_str, transit_hour);
             let hash = format!("{:x}", Sha256::digest(raw.as_bytes()));
             return format!("biofield:vedic:{}", hash);
         }
