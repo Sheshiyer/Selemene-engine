@@ -641,28 +641,32 @@ def render_kundali_md(k: dict) -> str:
 
 # ─── Main ───────────────────────────────────────────────────────────────
 
+from local_subjects import load_subjects
+
+MOTHER, FATHER = load_subjects()
+
 PARENTS = [
     {
         "slug": "father",
-        "name": "Cumbipuram Subramaniam Nateshan",
-        "birth_date": "1960-11-20",
-        "birth_time": "17:15",
+        "name": FATHER["name"],
+        "birth_date": FATHER["birth_date"],
+        "birth_time": FATHER["birth_time"],
         "timezone": "Asia/Kolkata",
-        "latitude": 12.9768,   # Bengaluru
-        "longitude": 77.5901,
-        "place": "Bengaluru, India",
-        "bundle_dir": Path.home() / "Downloads/humdes-extractor/parents/Cumbipuram_Subramaniam_Nateshan_father",
+        "latitude": FATHER["latitude"],
+        "longitude": FATHER["longitude"],
+        "place": FATHER["place"],
+        "bundle_dir": Path.home() / "Downloads/humdes-extractor/parents" / FATHER["bundle_name"],
     },
     {
         "slug": "mother",
-        "name": "Anitha Nateshan",
-        "birth_date": "1965-06-01",
-        "birth_time": "00:35",
+        "name": MOTHER["name"],
+        "birth_date": MOTHER["birth_date"],
+        "birth_time": MOTHER["birth_time"],
         "timezone": "Asia/Kolkata",
-        "latitude": 12.9768,
-        "longitude": 77.5901,
-        "place": "Bengaluru, India",
-        "bundle_dir": Path.home() / "Downloads/humdes-extractor/parents/Anitha_Nateshan_mother",
+        "latitude": MOTHER["latitude"],
+        "longitude": MOTHER["longitude"],
+        "place": MOTHER["place"],
+        "bundle_dir": Path.home() / "Downloads/humdes-extractor/parents" / MOTHER["bundle_name"],
     },
     {
         "slug": "witnessalchemist",

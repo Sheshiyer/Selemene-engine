@@ -42,7 +42,7 @@ Either outcome is acceptable. Reason about which definition matches Ra Uru Hu's 
 2. [`crates/engine-human-design/src/analysis.rs`](../../../crates/engine-human-design/src/analysis.rs) — function `determine_type` and surrounding helpers
 3. [`crates/engine-human-design/src/models.rs`](../../../crates/engine-human-design/src/models.rs) — `HDType`, `Channel`, `Center` definitions
 4. The mechanics HTML body for one mismatch — open
-   `~/Downloads/humdes-extractor/output/2026-05-16_124939_bulk2/readings/personal/c517b6613503abfe886f2850356ba135_*/05_*_tabs_mec.json`
+   `~/Downloads/humdes-extractor/output/2026-05-16_124939_bulk2/readings/personal/<reading-id>_*/05_*_tabs_mec.json`
    then read the `data.body` string
 5. Issue [#853](https://github.com/Sheshiyer/Selemene-engine/issues/853) full body
 

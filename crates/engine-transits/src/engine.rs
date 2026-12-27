@@ -487,9 +487,9 @@ mod tests {
             .expect("planet should be present")
     }
 
-    fn natesh_aiyer_birth_data() -> BirthData {
+    fn reference_chart_b_birth_data() -> BirthData {
         BirthData {
-            name: Some("Natesh Aiyer".to_string()),
+            name: Some("Reference chart B".to_string()),
             date: "1960-11-20".to_string(),
             time: Some("17:15".to_string()),
             latitude: 13.0,
@@ -498,9 +498,9 @@ mod tests {
         }
     }
 
-    fn anitha_nateshan_birth_data() -> BirthData {
+    fn reference_chart_c_birth_data() -> BirthData {
         BirthData {
-            name: Some("Anitha Nateshan".to_string()),
+            name: Some("Reference chart C".to_string()),
             date: "1965-06-01".to_string(),
             time: Some("00:35".to_string()),
             latitude: 12.9667,
@@ -628,10 +628,10 @@ mod tests {
     }
 
     #[test]
-    fn test_natesh_aiyer_natal_positions_match_pdf_reference() {
+    fn test_reference_chart_b_natal_positions_match_pdf_reference() {
         let engine = TransitsEngine::new();
         let input = EngineInput {
-            birth_data: Some(natesh_aiyer_birth_data()),
+            birth_data: Some(reference_chart_b_birth_data()),
             current_time: Utc.with_ymd_and_hms(2026, 3, 10, 1, 0, 0).unwrap(),
             location: None,
             precision: Precision::Standard,
@@ -652,10 +652,10 @@ mod tests {
     }
 
     #[test]
-    fn test_anitha_nateshan_natal_positions_match_pdf_reference() {
+    fn test_reference_chart_c_natal_positions_match_pdf_reference() {
         let engine = TransitsEngine::new();
         let input = EngineInput {
-            birth_data: Some(anitha_nateshan_birth_data()),
+            birth_data: Some(reference_chart_c_birth_data()),
             current_time: Utc.with_ymd_and_hms(2026, 3, 10, 1, 0, 0).unwrap(),
             location: None,
             precision: Precision::Standard,

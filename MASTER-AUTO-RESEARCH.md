@@ -9,7 +9,7 @@ Ran a 5-batch auto-research loop across all **46 unique HumDes people** (51 solo
 ## The Loop
 
 ### Pre-Loop Baseline (July 7 morning)
-- **State**: 8 solos run. fidelity_pass=0/12 universally. sahil-singh-sabharwal and witnessalchemist FAILED verification entirely.
+- **State**: 8 solos run. fidelity_pass=0/12 universally. subject-03 and witnessalchemist FAILED verification entirely.
 - **Root cause identified**: `buildEngineFactBlock` in the stub LLM omitted individual HD gate numbers from `design_activations`/`personality_activations`. The `extractKeyFactsFromEngines` function was extracting 26+ gate facts that never appeared in output, causing 0.733 fidelity scores (below 0.75 pass threshold).
 
 ### Loop Iteration 1 (July 7 afternoon)
@@ -90,7 +90,7 @@ Ran the same 51 solo L0 pipeline against a real LLM (Command Code `MiniMaxAI/Min
 
 - **Pass rate**: 37/51 (72.5%) final verification PASS.
 - **Failures**: 14/51 all blocked by `chart_fidelity_gate`. No `placeholder_gate` failures.
-- **Worst failures**: `prashanth` (fidelity 2/12, 7,737 words), `shihab` (2/12, 10,524 words), `johnny` (8/12 but word_fit 0/12, 7,562 words), `durga-prasad` (7/12, 7,889 words).
+- **Worst failures**: `subject-24` (fidelity 2/12, 7,737 words), `subject-25` (2/12, 10,524 words), `subject-08` (8/12 but word_fit 0/12, 7,562 words), `subject-18` (7/12, 7,889 words).
 - **Common failure sections**: `health`, `family-lineage`, `love-marriage`, `vedic-foundation`, `remedies-practices`, `master-timeline`, `wealth`.
 - **Pattern extraction**: real LLM runs produced 0–11 patterns per solo (stub produced 0), confirming Vectorize pattern memory is now meaningful.
 - **Root cause**: `chart_fidelity_score` measured only ~7 generic engine facts per section. Thematic sections did not extract section-specific facts (e.g., biofield for health, numerology/gene-keys for family-lineage, upcoming transitions for master-timeline), so the LLM could produce a grounded section and still score poorly.
@@ -105,7 +105,7 @@ Ran the same 51 solo L0 pipeline against a real LLM (Command Code `MiniMaxAI/Min
 
 ### Validation
 - All 89 witness-pipeline tests pass under `pnpm test -- --run`.
-- Spot-check live run on `prashanth` after calibration: **verification PASS**, `fidelity_pass: 10/12`, `word_fit_pass: 0/12`, `total_words: 7,201`, `patterns_extracted: 10`.
+- Spot-check live run on `subject-24` after calibration: **verification PASS**, `fidelity_pass: 10/12`, `word_fit_pass: 0/12`, `total_words: 7,201`, `patterns_extracted: 10`.
 
 ## Retry All 14 Failing Solos with Calibrated Rubric (2026-07-09)
 
@@ -113,7 +113,7 @@ Re-ran all 14 originally failing solos using the calibrated rubric + explicit pe
 
 - **Result**: 6 PASS / 8 FAIL (43% pass rate on the failing subset).
 - **Before calibration**: 0/14 (these all failed fidelity 2/12–8/12 previously).
-- **Calibration lift**: 6/14 now pass. `prashanth` went from fidelity 2/12 → 10/12 PASS. `shihab` went from 2/12 → 9/12 PASS.
+- **Calibration lift**: 6/14 now pass. `subject-24` went from fidelity 2/12 → 10/12 PASS. `subject-25` went from 2/12 → 9/12 PASS.
 
 | Metric | Before (original run) | After (calibrated retry) |
 |--------|----------------------|--------------------------|
@@ -124,14 +124,14 @@ Re-ran all 14 originally failing solos using the calibrated rubric + explicit pe
 
 ### Remaining Failures
 Eight solos still fail `chart_fidelity_gate`:
-- `johnny` (fidelity 9/12): `health`, `family-lineage`
-- `durga-prasad` (fidelity 9/12): `family-lineage`, `remedies-practices`
+- `subject-08` (fidelity 9/12): `health`, `family-lineage`
+- `subject-18` (fidelity 9/12): `family-lineage`, `remedies-practices`
 - `shesh` (fidelity 10/12): `convergence-map`
-- `jiaojiao` (fidelity 8/12): `career-dharma`, `remedies-practices`
-- `vandana` (fidelity 8/12): `remedies-practices`
-- `sneha-soni` (fidelity 11/12): `family-lineage`
-- `shreya` (fidelity 9/12): `remedies-practices`
-- `paulo-alberto` (fidelity 8/12): `vedic-foundation`, `family-lineage`
+- `subject-14` (fidelity 8/12): `career-dharma`, `remedies-practices`
+- `subject-29` (fidelity 8/12): `remedies-practices`
+- `subject-12` (fidelity 11/12): `family-lineage`
+- `subject-22` (fidelity 9/12): `remedies-practices`
+- `subject-15` (fidelity 8/12): `vedic-foundation`, `family-lineage`
 
 ### Blocker Section Analysis
 - `remedies-practices`: 4 failures — consistently hardest section for LLM to ground
@@ -139,7 +139,7 @@ Eight solos still fail `chart_fidelity_gate`:
 - `health`, `career-dharma`, `vedic-foundation`, `convergence-map`: 1 each
 
 ### Calibration vs Section Fix
-The per-section grounding checklists lifted pass rate dramatically (`prashanth` 2 → 10, `shihab` 2 → 9) but `remedies-practices` and `family-lineage` remained stubborn.
+The per-section grounding checklists lifted pass rate dramatically (`subject-24` 2 → 10, `subject-25` 2 → 9) but `remedies-practices` and `family-lineage` remained stubborn.
 
 ## Round 2 Fidelity Fixes (2026-07-09)
 
@@ -190,7 +190,7 @@ Created `workers/pattern-memory/` package with `POST /patterns` (upsert) and `PO
 Create pass template variants per HD type/authority after word-count calibration is stable.
 
 ### P5: Retry Failed Solos with Calibrated Rubric
-Re-run the 14 originally failing solos. Priority order by severity: `prashanth`, `shihab`, `johnny`, `durga-prasad`, `yamuna`, `witnessalchemist`, `shesh`, then the remaining 7.
+Re-run the 14 originally failing solos. Priority order by severity: `subject-24`, `subject-25`, `subject-08`, `subject-18`, `subject-43`, `witnessalchemist`, `shesh`, then the remaining 7.
 
 ## Data Artifact Locations
 
@@ -208,4 +208,4 @@ Re-run the 14 originally failing solos. Priority order by severity: `prashanth`,
 - Zero pipeline crashes, zero engine fetch failures (minus expected sigil-forge)
 - HumDes fixtures validated: all HD types/profile/authority from `01_input.json` match Selemene engine output
 - 51 solo L0 live LLM runs via Command Code MiniMax M3: 37/51 PASS, 14/51 FAIL on `chart_fidelity_gate`
-- Calibrated rubric fix validated by 88 passing tests and live spot-check on `prashanth` (fidelity 10/12, patterns 10, verification PASS)
+- Calibrated rubric fix validated by 88 passing tests and live spot-check on `subject-24` (fidelity 10/12, patterns 10, verification PASS)

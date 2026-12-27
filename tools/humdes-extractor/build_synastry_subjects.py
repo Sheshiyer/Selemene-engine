@@ -6,8 +6,8 @@ Combines:
 - Existing kundali markdown as source_path for ingestion
 
 Writes:
-    parents/synastry-anitha-nateshan/01_anitha.json
-    parents/synastry-anitha-nateshan/02_nateshan.json
+    parents/synastry-<mother>-<father>/01_<mother>.json
+    parents/synastry-<mother>-<father>/02_<father>.json
 """
 
 from __future__ import annotations
@@ -15,30 +15,34 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from local_subjects import load_subjects
+
+MOTHER, FATHER = load_subjects()
+
 ROOT = Path(__file__).resolve().parent
 PARENTS_ROOT = ROOT / "parents"
-OUT_DIR = PARENTS_ROOT / "synastry-anitha-nateshan"
+OUT_DIR = PARENTS_ROOT / f"synastry-{MOTHER['slug']}-{FATHER['slug']}"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Ordering: 01 = mother (Anitha) since synastry mode treats partner-A / partner-B
+# Ordering: 01 = mother since synastry mode treats partner-A / partner-B
 # as ordinal slots; we list her first so partner-A is mother. Order is symmetric
 # for the actual analysis — both charts are read in both directions.
 SUBJECTS = [
     {
         "idx": "01",
-        "slug": "anitha",
-        "bundle_name": "Anitha_Nateshan_mother",
-        "subject_name": "Anitha Nateshan",
+        "slug": MOTHER["slug"],
+        "bundle_name": MOTHER["bundle_name"],
+        "subject_name": MOTHER["name"],
         # The orchestrator's findExistingSolo() looks under <output_dir>/.runs/<ts>/06_synthesis_<slug>.md.
         # We already ran integratedreading.ts for both parents and produced cached synthesis there.
-        "output_dir": "/Volumes/madara/2026/twc-vault/01-Projects/723/anitha-nateshan-mother-reading",
+        "output_dir": MOTHER.get("synastry_reading_dir", MOTHER["reading_dir"]),
     },
     {
         "idx": "02",
-        "slug": "nateshan",
-        "bundle_name": "Cumbipuram_Subramaniam_Nateshan_father",
-        "subject_name": "Cumbipuram Subramaniam Nateshan",
-        "output_dir": "/Volumes/madara/2026/twc-vault/01-Projects/723/cumbipuram-subramaniam-nateshan-father-reading",
+        "slug": FATHER["slug"],
+        "bundle_name": FATHER["bundle_name"],
+        "subject_name": FATHER["name"],
+        "output_dir": FATHER.get("synastry_reading_dir", FATHER["reading_dir"]),
     },
 ]
 
@@ -168,7 +172,7 @@ def main() -> int:
     print(f"\nReady for: node --import tsx scripts/integratedreading-mode.ts \\")
     print(f"  --mode partner-synastry \\")
     print(f"  --subjects-dir {OUT_DIR} \\")
-    print(f"  --output-dir <723/synastry-anitha-nateshan>")
+    print(f"  --output-dir <723/{OUT_DIR.name}>")
     return 0
 
 

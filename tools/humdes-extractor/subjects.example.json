@@ -1,0 +1,30 @@
+{
+  "mother": {
+    "slug": "mother-slug",
+    "name": "Sample Mother",
+    "bundle_name": "Sample_Mother_mother",
+    "reading_dir": "/path/to/723/sample-mother-reading",
+    "birth_date": "1960-01-01",
+    "birth_time": "12:00",
+    "birth_place": "Sample Town, Sample State",
+    "place": "Sample Town, Sample State",
+    "latitude": 20.0,
+    "longitude": 78.0,
+    "humdes_label": "Sample Mother (mother)",
+    "humdes_reading_id": ""
+  },
+  "father": {
+    "slug": "father-slug",
+    "name": "Sample Father",
+    "bundle_name": "Sample_Father_father",
+    "reading_dir": "/path/to/723/sample-father-reading",
+    "birth_date": "1955-01-01",
+    "birth_time": "12:00",
+    "birth_place": "Sample Town, Sample State",
+    "place": "Sample Town, Sample State",
+    "latitude": 20.0,
+    "longitude": 78.0,
+    "humdes_label": "Sample Father (father)",
+    "humdes_reading_id": ""
+  }
+}

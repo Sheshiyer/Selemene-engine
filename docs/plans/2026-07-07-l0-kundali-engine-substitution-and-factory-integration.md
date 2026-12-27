@@ -155,7 +155,7 @@ it('includes engine results in the rendered prompt', async () => {
   };
   const orchestrator = new IntegratedReadingOrchestrator({ mode: parsedModeDoc, llm });
   await orchestrator.run({
-    subjectNames: ['Harshita'],
+    subjectNames: ['Subject 31'],
     engineResultsBySubject: [sampleEngineResults],
     consciousnessLevel: 2,
   });
@@ -678,7 +678,7 @@ const tokens: BrandTokens = {
 describe('renderReadingToHtml', () => {
   it('wraps markdown in brand-styled HTML', async () => {
     const html = await renderReadingToHtml({
-      title: 'L0 Integrated Kundali — Harshita',
+      title: 'L0 Integrated Kundali — Subject 31',
       markdown: '# Hello\n\nYour nakshatra is Pushya.',
       brandTokens: tokens,
     });
@@ -979,7 +979,7 @@ Append to `factory.test.ts`:
 ```typescript
 it('includes report_level in manifest', async () => {
   const pack = await createSourcePack({
-    personId: 'harshita',
+    personId: 'subject-31',
     readingMarkdown: '# Test',
     engineResults: [],
     outputDir: tmpdir(),
@@ -1046,7 +1046,7 @@ git commit -m "feat(witness-pipeline): include report_level in source-pack manif
 #### Task 12: Wire renderer into L0 smoke script
 
 **Files:**
-- Modify: `packages/witness-pipeline/scripts/sapna-l0-test.ts`
+- Modify: `packages/witness-pipeline/scripts/subject-l0-test.ts`
 - Or create: `packages/witness-pipeline/scripts/l0-render.ts`
 
 **Step 1: Write the failing test**
@@ -1059,8 +1059,8 @@ import { buildL0ArtifactPath } from './l0-render.js';
 
 describe('buildL0ArtifactPath', () => {
   it('returns canonical factory local path', () => {
-    const path = buildL0ArtifactPath('harshita');
-    expect(path).toContain('witness-agents-archive/.premium-assets-witness-harshita/harshita/local');
+    const path = buildL0ArtifactPath('subject-31');
+    expect(path).toContain('witness-agents-archive/.premium-assets-witness-subject-31/subject-31/local');
   });
 });
 ```
@@ -1117,10 +1117,10 @@ git commit -m "feat(witness-pipeline): add L0 local render helper"
 
 ### Wave 4.2: Migration & Documentation
 
-#### Task 13: Migrate harshita `new-l0-flow` to canonical path
+#### Task 13: Migrate subject-31 `new-l0-flow` to canonical path
 
 **Files:**
-- Shell script: `runbooks/migrate-harshita-l0.sh`
+- Shell script: `runbooks/migrate-subject-31-l0.sh`
 
 **Step 1: Write the migration script**
 
@@ -1128,8 +1128,8 @@ git commit -m "feat(witness-pipeline): add L0 local render helper"
 #!/usr/bin/env bash
 set -euo pipefail
 
-SRC="/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/Solos/harshita/new-l0-flow"
-DST="/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/witness-agents-archive/.premium-assets-witness-harshita/harshita"
+SRC="/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/Solos/subject-31/new-l0-flow"
+DST="/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/witness-agents-archive/.premium-assets-witness-subject-31/subject-31"
 
 mkdir -p "$DST/source-pack" "$DST/local"
 cp "$SRC/source-pack/manifest.json" "$DST/source-pack/manifest.json"
@@ -1145,8 +1145,8 @@ echo "Migrated $SRC -> $DST"
 **Step 2: Run the migration script**
 
 ```bash
-chmod +x runbooks/migrate-harshita-l0.sh
-./runbooks/migrate-harshita-l0.sh
+chmod +x runbooks/migrate-subject-31-l0.sh
+./runbooks/migrate-subject-31-l0.sh
 ```
 
 Expected: files copied to canonical path.
@@ -1154,7 +1154,7 @@ Expected: files copied to canonical path.
 **Step 3: Verify the canonical path structure**
 
 ```bash
-ls -R /Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/witness-agents-archive/.premium-assets-witness-harshita/harshita
+ls -R /Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/witness-agents-archive/.premium-assets-witness-subject-31/subject-31
 ```
 
 Expected: `source-pack/` and `local/` contents present.
@@ -1162,8 +1162,8 @@ Expected: `source-pack/` and `local/` contents present.
 **Step 4: Commit**
 
 ```bash
-git add runbooks/migrate-harshita-l0.sh
-git commit -m "chore: add harshita L0 migration script"
+git add runbooks/migrate-subject-31-l0.sh
+git commit -m "chore: add subject-31 L0 migration script"
 ```
 
 ---
@@ -1183,7 +1183,7 @@ Insert after the existing usage section:
 After generating a source pack, render the `local/` artifacts:
 
 ```bash
-pnpm --filter @noesis/witness-pipeline exec tsx scripts/l0-render.ts harshita
+pnpm --filter @noesis/witness-pipeline exec tsx scripts/l0-render.ts subject-31
 ```
 
 This writes:
@@ -1205,7 +1205,7 @@ git commit -m "docs(witness-pipeline): document L0 render pipeline"
 #### Task 15: End-to-end smoke test
 
 **Files:**
-- Modify: `packages/witness-pipeline/scripts/sapna-l0-test.ts`
+- Modify: `packages/witness-pipeline/scripts/subject-l0-test.ts`
 
 **Step 1: Add final verification print**
 
@@ -1233,7 +1233,7 @@ Expected: PASS with no placeholder or fidelity blockers.
 **Step 3: Commit**
 
 ```bash
-git add packages/witness-pipeline/scripts/sapna-l0-test.ts
+git add packages/witness-pipeline/scripts/subject-l0-test.ts
 git commit -m "feat(witness-pipeline): enforce final verification in L0 smoke"
 ```
 
@@ -1287,7 +1287,7 @@ Create one GitHub issue per phase. Each issue contains the wave/task checklist.
 | #3 | Build brand-aware HTML/PDF renderer | `enhancement`, `renderer`, `L0` | #1 |
 | #4 | Migrate orphan `new-l0-flow` and closeout | `chore`, `migration`, `L0` | #2, #3 |
 
-Use the migration script in Task 13 to move the existing harshita artifact once #1–#3 land.
+Use the migration script in Task 13 to move the existing subject-31 artifact once #1–#3 land.
 
 ## Verification Strategy
 

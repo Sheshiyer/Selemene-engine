@@ -415,10 +415,10 @@ import type { GoldenFile, Subject } from './types.js';
 describe('MatrixRunner.verify', () => {
   it('returns 100% accuracy when all fields match', async () => {
     const subject: Subject = {
-      id: 'sahil',
-      name: 'Sahil Singh Sabharwal',
+      id: 'subject-03',
+      name: 'Subject 03',
       birth: {
-        date: '1992-03-14',
+        date: '<birth-date>',
         time: '02:22:00',
         timezone: 'Asia/Kolkata',
         location: { place: 'Bengaluru', latitude: 12.9716, longitude: 77.5946 },
@@ -427,7 +427,7 @@ describe('MatrixRunner.verify', () => {
     };
 
     const golden: GoldenFile = {
-      subject: 'sahil',
+      subject: 'subject-03',
       engine: 'panchanga',
       source: 'drikpanchang.com',
       captured: '2026-06-24',
@@ -652,19 +652,19 @@ git commit -m "feat(verification): add console and JSON reporters"
 
 ---
 
-### Task 7: Create Sahil subject fixture
+### Task 7: Create Subject 03 subject fixture
 
 **Files:**
-- Create: `packages/verification/fixtures/subjects/sahil.json`
+- Create: `packages/verification/fixtures/subjects/subject-03.json`
 
 **Step 1: Write the fixture**
 
 ```json
 {
-  "id": "sahil",
-  "name": "Sahil Singh Sabharwal",
+  "id": "subject-03",
+  "name": "Subject 03",
   "birth": {
-    "date": "1992-03-14",
+    "date": "<birth-date>",
     "time": "02:22:00",
     "timezone": "Asia/Kolkata",
     "location": {
@@ -675,30 +675,30 @@ git commit -m "feat(verification): add console and JSON reporters"
   },
   "ayanamsa": "lahiri",
   "added": "2026-06-24",
-  "source": "723/sahil-reading"
+  "source": "723/subject-03-reading"
 }
 ```
 
 **Step 2: Commit**
 
 ```bash
-git add packages/verification/fixtures/subjects/sahil.json
-git commit -m "feat(verification): add sahil subject fixture"
+git add packages/verification/fixtures/subjects/subject-03.json
+git commit -m "feat(verification): add subject-03 subject fixture"
 ```
 
 ---
 
-### Task 8: Create panchanga golden fixture and test for Sahil
+### Task 8: Create panchanga golden fixture and test for Subject 03
 
 **Files:**
-- Create: `packages/verification/fixtures/golden/panchanga/sahil.json`
+- Create: `packages/verification/fixtures/golden/panchanga/subject-03.json`
 - Create: `packages/verification/tests/panchanga.test.ts`
 
 **Step 1: Write the golden fixture**
 
 ```json
 {
-  "subject": "sahil",
+  "subject": "subject-03",
   "engine": "panchanga",
   "source": "drikpanchang.com",
   "captured": "2026-06-24",
@@ -772,23 +772,23 @@ Expected: FAIL if Selemene still has the Vara bug; PASS if it doesn't. The `minA
 **Step 4: Commit**
 
 ```bash
-git add packages/verification/fixtures/golden/panchanga/sahil.json packages/verification/tests/panchanga.test.ts
-git commit -m "feat(verification): add panchanga verification for sahil"
+git add packages/verification/fixtures/golden/panchanga/subject-03.json packages/verification/tests/panchanga.test.ts
+git commit -m "feat(verification): add panchanga verification for subject-03"
 ```
 
 ---
 
-### Task 9: Create human-design golden fixture and test for Sahil
+### Task 9: Create human-design golden fixture and test for Subject 03
 
 **Files:**
-- Create: `packages/verification/fixtures/golden/human-design/sahil.json`
+- Create: `packages/verification/fixtures/golden/human-design/subject-03.json`
 - Create: `packages/verification/tests/human-design.test.ts`
 
 **Step 1: Write the golden fixture**
 
 ```json
 {
-  "subject": "sahil",
+  "subject": "subject-03",
   "engine": "human-design",
   "source": "humdes.com",
   "captured": "2026-06-24",
@@ -868,23 +868,23 @@ Expected: Runs and reports accuracy.
 **Step 4: Commit**
 
 ```bash
-git add packages/verification/fixtures/golden/human-design/sahil.json packages/verification/tests/human-design.test.ts
-git commit -m "feat(verification): add human-design verification for sahil"
+git add packages/verification/fixtures/golden/human-design/subject-03.json packages/verification/tests/human-design.test.ts
+git commit -m "feat(verification): add human-design verification for subject-03"
 ```
 
 ---
 
-### Task 10: Create gene-keys golden fixture and test for Sahil
+### Task 10: Create gene-keys golden fixture and test for Subject 03
 
 **Files:**
-- Create: `packages/verification/fixtures/golden/gene-keys/sahil.json`
+- Create: `packages/verification/fixtures/golden/gene-keys/subject-03.json`
 - Create: `packages/verification/tests/gene-keys.test.ts`
 
 **Step 1: Write the golden fixture**
 
 ```json
 {
-  "subject": "sahil",
+  "subject": "subject-03",
   "engine": "gene-keys",
   "source": "humdes.com",
   "captured": "2026-06-24",
@@ -1020,23 +1020,23 @@ Expected: Runs with low accuracy (engine missing positions).
 **Step 5: Commit**
 
 ```bash
-git add packages/verification/fixtures/golden/gene-keys/sahil.json packages/verification/tests/gene-keys.test.ts packages/verification/src/extract.ts
-git commit -m "feat(verification): add gene-keys verification for sahil"
+git add packages/verification/fixtures/golden/gene-keys/subject-03.json packages/verification/tests/gene-keys.test.ts packages/verification/src/extract.ts
+git commit -m "feat(verification): add gene-keys verification for subject-03"
 ```
 
 ---
 
-### Task 11: Create vedic-chart golden fixture and test for Sahil
+### Task 11: Create vedic-chart golden fixture and test for Subject 03
 
 **Files:**
-- Create: `packages/verification/fixtures/golden/vedic-chart/sahil.json`
+- Create: `packages/verification/fixtures/golden/vedic-chart/subject-03.json`
 - Create: `packages/verification/tests/vedic-chart.test.ts`
 
 **Step 1: Write the golden fixture**
 
 ```json
 {
-  "subject": "sahil",
+  "subject": "subject-03",
   "engine": "vedic-chart",
   "source": "kundli-tool",
   "captured": "2026-06-24",
@@ -1128,23 +1128,23 @@ describe('vedic-chart', () => {
 **Step 4: Commit**
 
 ```bash
-git add packages/verification/fixtures/golden/vedic-chart/sahil.json packages/verification/tests/vedic-chart.test.ts packages/verification/src/extract.ts
-git commit -m "feat(verification): add vedic-chart verification for sahil"
+git add packages/verification/fixtures/golden/vedic-chart/subject-03.json packages/verification/tests/vedic-chart.test.ts packages/verification/src/extract.ts
+git commit -m "feat(verification): add vedic-chart verification for subject-03"
 ```
 
 ---
 
-### Task 12: Create vimshottari golden fixture and test for Sahil
+### Task 12: Create vimshottari golden fixture and test for Subject 03
 
 **Files:**
-- Create: `packages/verification/fixtures/golden/vimshottari/sahil.json`
+- Create: `packages/verification/fixtures/golden/vimshottari/subject-03.json`
 - Create: `packages/verification/tests/vimshottari.test.ts`
 
 **Step 1: Write the golden fixture**
 
 ```json
 {
-  "subject": "sahil",
+  "subject": "subject-03",
   "engine": "vimshottari",
   "source": "kundli-tool",
   "captured": "2026-06-24",
@@ -1192,23 +1192,23 @@ describe('vimshottari', () => {
 **Step 3: Commit**
 
 ```bash
-git add packages/verification/fixtures/golden/vimshottari/sahil.json packages/verification/tests/vimshottari.test.ts
-git commit -m "feat(verification): add vimshottari verification for sahil"
+git add packages/verification/fixtures/golden/vimshottari/subject-03.json packages/verification/tests/vimshottari.test.ts
+git commit -m "feat(verification): add vimshottari verification for subject-03"
 ```
 
 ---
 
-### Task 13: Create numerology golden fixture and test for Sahil
+### Task 13: Create numerology golden fixture and test for Subject 03
 
 **Files:**
-- Create: `packages/verification/fixtures/golden/numerology/sahil.json`
+- Create: `packages/verification/fixtures/golden/numerology/subject-03.json`
 - Create: `packages/verification/tests/numerology.test.ts`
 
 **Step 1: Write the golden fixture**
 
 ```json
 {
-  "subject": "sahil",
+  "subject": "subject-03",
   "engine": "numerology",
   "source": "manual-calculation",
   "captured": "2026-06-24",
@@ -1280,8 +1280,8 @@ describe('numerology', () => {
 **Step 4: Commit**
 
 ```bash
-git add packages/verification/fixtures/golden/numerology/sahil.json packages/verification/tests/numerology.test.ts packages/verification/src/extract.ts
-git commit -m "feat(verification): add numerology verification for sahil"
+git add packages/verification/fixtures/golden/numerology/subject-03.json packages/verification/tests/numerology.test.ts packages/verification/src/extract.ts
+git commit -m "feat(verification): add numerology verification for subject-03"
 ```
 
 ---
@@ -1440,12 +1440,12 @@ Each patch is linked to one or more golden fixture fields. When the patch is mer
 
 | Patch ID | Fixture Field(s) | Test File |
 |----------|------------------|-----------|
-| P0.1 | `gene-keys/sahil.json:pearl, vocation, culture, sq, eq, iq, attraction` | `tests/gene-keys.test.ts` |
-| P0.2 | `gene-keys/sahil.json:reaction_shadow` | `tests/gene-keys.test.ts` |
-| P1.1 | `panchanga/sahil.json:vara` | `tests/panchanga.test.ts` |
-| P1.2 | `human-design/sahil.json:defined_centers, active_channels` | `tests/human-design.test.ts` |
-| P2.3 | `vedic-chart/sahil.json:mars_dignity, mercury_dignity, saturn_dignity` | `tests/vedic-chart.test.ts` |
-| P2.5 | `numerology/sahil.json:destiny_number` | `tests/numerology.test.ts` |
+| P0.1 | `gene-keys/subject-03.json:pearl, vocation, culture, sq, eq, iq, attraction` | `tests/gene-keys.test.ts` |
+| P0.2 | `gene-keys/subject-03.json:reaction_shadow` | `tests/gene-keys.test.ts` |
+| P1.1 | `panchanga/subject-03.json:vara` | `tests/panchanga.test.ts` |
+| P1.2 | `human-design/subject-03.json:defined_centers, active_channels` | `tests/human-design.test.ts` |
+| P2.3 | `vedic-chart/subject-03.json:mars_dignity, mercury_dignity, saturn_dignity` | `tests/vedic-chart.test.ts` |
+| P2.5 | `numerology/subject-03.json:destiny_number` | `tests/numerology.test.ts` |
 ```
 
 **Step 2: Commit**
@@ -1502,7 +1502,7 @@ Read `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/witnessal
 ```json
 {
   "id": "witnessalchemist",
-  "name": "Cumbipuram Nateshan Sheshnarayan Iyer (The Witness Alchemist)",
+  "name": "Subject 11 Sheshnarayan Iyer (The Witness Alchemist)",
   "birth": {
     "date": "1991-08-13",
     "time": "13:31:00",
@@ -1532,13 +1532,13 @@ git commit -m "feat(verification): add witnessalchemist reading fixtures"
 
 ---
 
-### Task 20: Import anitha-nateshan reading
+### Task 20: Import subject-44 reading
 
 **Files:**
-- Create: `packages/verification/fixtures/subjects/anitha.json`
-- Create: `packages/verification/fixtures/golden/*/anitha.json`
+- Create: `packages/verification/fixtures/subjects/subject-44.json`
+- Create: `packages/verification/fixtures/golden/*/subject-44.json`
 
-**Step 1: Read subject data from `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/anitha-nateshan-reading/subjects/*.json`.
+**Step 1: Read subject data from `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/subject-44-reading/subjects/*.json`.
 
 **Step 2: Convert and commit subject + goldens using the same workflow as Task 19.
 
@@ -1556,13 +1556,13 @@ git commit -m "feat(verification): add witnessalchemist reading fixtures"
 
 ---
 
-### Task 22: Import harshita reading
+### Task 22: Import subject-31 reading
 
 **Files:**
-- Create: `packages/verification/fixtures/subjects/harshita.json`
-- Create: `packages/verification/fixtures/golden/*/harshita.json`
+- Create: `packages/verification/fixtures/subjects/subject-31.json`
+- Create: `packages/verification/fixtures/golden/*/subject-31.json`
 
-**Step 1: Read subject data from `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/harshita-reading/subjects/*.json`.
+**Step 1: Read subject data from `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/subject-31-reading/subjects/*.json`.
 
 **Step 2: Convert and commit.
 
@@ -1573,8 +1573,8 @@ git commit -m "feat(verification): add witnessalchemist reading fixtures"
 **Files:**
 - Create: `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/chitra-reading/subjects/01_chitra.json`
 - Create: `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/durgaprasad-reading/subjects/01_durgaprasad.json`
-- Create: `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/mohan-reading/subjects/01_mohan.json`
-- Create: `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/varsha-reading/subjects/01_varsha.json`
+- Create: `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/subject-23-reading/subjects/01_subject-23.json`
+- Create: `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/subject-13-reading/subjects/01_subject-13.json`
 
 **Step 1: Extract birth data from each reading's source files**
 - Look at HTML/DOCX/PDF for explicit birth data
@@ -1600,17 +1600,17 @@ git commit -m "feat(verification): add witnessalchemist reading fixtures"
 **Step 3: Commit**
 
 ```bash
-git add 723/chitra-reading/subjects/ 723/durgaprasad-reading/subjects/ 723/mohan-reading/subjects/ 723/varsha-reading/subjects/
-git commit -m "chore(723): backfill subject JSONs for chitra, durgaprasad, mohan, varsha"
+git add 723/chitra-reading/subjects/ 723/durgaprasad-reading/subjects/ 723/subject-23-reading/subjects/ 723/subject-13-reading/subjects/
+git commit -m "chore(723): backfill subject JSONs for chitra, durgaprasad, subject-23, subject-13"
 ```
 
 ---
 
-### Task 24: Import chitra, durgaprasad, mohan, varsha into verification
+### Task 24: Import chitra, durgaprasad, subject-23, subject-13 into verification
 
 **Files:**
-- Create: `packages/verification/fixtures/subjects/{chitra,durgaprasad,mohan,varsha}.json`
-- Create: `packages/verification/fixtures/golden/*/{chitra,durgaprasad,mohan,varsha}.json`
+- Create: `packages/verification/fixtures/subjects/{chitra,durgaprasad,subject-23,subject-13}.json`
+- Create: `packages/verification/fixtures/golden/*/{chitra,durgaprasad,subject-23,subject-13}.json`
 
 **Step 1:** Convert each 723 subject JSON to verification fixture format.
 

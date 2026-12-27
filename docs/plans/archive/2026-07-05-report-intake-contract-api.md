@@ -391,7 +391,7 @@ git commit -m "chore: full verification of report intake contract on assets/gene
 ### Task 12: (Optional but recommended) Update the TS smoke / L0 test scripts to call the new shape
 
 **Files:**
-- `packages/witness-pipeline/scripts/sapna-l0-test.ts` (or a new small script)
+- `packages/witness-pipeline/scripts/subject-l0-test.ts` (or a new small script)
 - Or just document that the rich shape is now legal on the API.
 
 Keep minimal per YAGNI.

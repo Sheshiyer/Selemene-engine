@@ -33,7 +33,7 @@
       ]
     },
     {
-      "slug": "durga-prasad",
+      "slug": "subject-18",
       "passed": false,
       "fidelity_pass": 9,
       "word_fit_pass": 1,
@@ -97,7 +97,7 @@
       ]
     },
     {
-      "slug": "sneha-soni",
+      "slug": "subject-12",
       "passed": false,
       "fidelity_pass": 11,
       "word_fit_pass": 0,
@@ -128,7 +128,7 @@
       "blockers": []
     },
     {
-      "slug": "paulo-alberto",
+      "slug": "subject-15",
       "passed": false,
       "fidelity_pass": 8,
       "word_fit_pass": 1,
