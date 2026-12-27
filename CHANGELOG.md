@@ -1,3 +1,13 @@
+# Six responses now say when they are not real computation — 2026-12-27
+
+- **Vimshottari:** `birth_data.timezone` and `options.timezone` accept any IANA zone (with daylight saving) or a `±HH` / `±HH:MM` offset. Before, every named zone except `Asia/Kolkata`, `Asia/Calcutta`, `UTC` and `GMT` was read as UTC, so timelines for births elsewhere were computed from the wrong instant; **those timelines change.** A zone that cannot be resolved is a 422 `VALIDATION_ERROR`. `moon_longitude` mode requires `options.birth_date` (it defaulted to `2000-01-01`) and returns the same 422 without it.
+- **Biofield:** the birth-data (Vedic) path takes signs from Lahiri sidereal longitude, as transits and panchanga do. It used tropical longitude, so most planets sat one sign late; **dignities, chakra metrics and interpretation text change.** The response shape does not.
+- **Financial Biosensor:** `metadata.fallback_used` is set when a source engine fell back or could not be read (it was always `false`). New `result.provenance.sources[]` (`engine_id`, `available`, `backend`, `fallback_used`) and `result.provenance.fallback_used` say which.
+- **Face Reading:** `analysis.is_mock_data` stays `true` on the simulated path when a `consent` or `quality` option is present (it was forced to `false`).
+- **Witness dyad:** when the synthesis call fails, `POST /api/v1/witness/interpret` returns `llm_powered: false` (it returned `true` with empty `synthesis` and `witness_question`). The six-field response shape is unchanged; the execution log records the failure.
+- **Witness pipeline runners:** `solo-l0-runner` and `dyad-synastry-runner` write `llm_mode: "live" | "stub"` into the result file and the source-pack manifest, and final verification fails with `llm:stub` on a stub run. **Without `--live` both runners now exit 1.**
+- Nothing is deployed, and saved readings are not rewritten.
+
 # Seed validation for TypeScript engines — 2026-11-10
 
 - A non-integer or non-finite `seed` (such as `1.5`) no longer crashes tarot, enneagram, sacred-geometry or sigil-forge with a `RangeError` (a sidecar 500 `CALCULATION_ERROR`). They now reject it as a 422 `INVALID_SEED` validation error with `details.field: "seed"`, the code I Ching already used. Integer and omitted seeds behave as before; I Ching keeps its stricter nonnegative-safe-integer rule.
