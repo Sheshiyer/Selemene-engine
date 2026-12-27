@@ -1,4 +1,4 @@
-# Full Spectrum Consciousness Portrait: Cumbipuram Nateshan Sheshnarayan
+# Full Spectrum Consciousness Portrait: Subject 11 Sheshnarayan
 
 **Birth Data**: August 13, 1991 at 13:31 IST (Bengaluru, India, 12.9716°N 77.5946°E)
 **Execution Date**: February 3, 2026 at 04:59 UTC
@@ -426,7 +426,7 @@ These questions arise from cross-system synthesis and invite reflection on the i
 
 ### The Architect of Freedom
 
-Cumbipuram Nateshan Sheshnarayan's consciousness portrait reveals someone navigating a profound paradox: **the use of structure to create freedom**. Born with an unusual numerological pattern - four separate values all showing the number 4 (foundation, discipline, structure) - balanced by a Life Path of 5 (freedom, adventure, change) and Expression of 8 (power, achievement), this person is fundamentally someone who builds solid systems as platforms for liberation.
+Subject 11 Sheshnarayan's consciousness portrait reveals someone navigating a profound paradox: **the use of structure to create freedom**. Born with an unusual numerological pattern - four separate values all showing the number 4 (foundation, discipline, structure) - balanced by a Life Path of 5 (freedom, adventure, change) and Expression of 8 (power, achievement), this person is fundamentally someone who builds solid systems as platforms for liberation.
 
 This theme repeats across all systems examined:
 

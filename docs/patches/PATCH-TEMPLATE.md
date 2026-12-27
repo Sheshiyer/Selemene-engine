@@ -67,7 +67,7 @@ After documenting patches, add each to `PATCH-REGISTRY.md`:
 
 Example:
 ```markdown
-| P0.1 | CRITICAL | gene-keys | open | sahil-2026-06-24 | Full Hologenetic Profile missing | — |
+| P0.1 | CRITICAL | gene-keys | open | sample-subject | Full Hologenetic Profile missing | — |
 ```
 
 ---
@@ -122,18 +122,18 @@ Each patch should produce a test case using the original reading's birth data:
 
 ```rust
 #[test]
-fn test_p1_1_vara_timezone_sahil() {
+fn test_p1_1_vara_timezone_sample() {
     let birth = BirthData {
-        date: "1992-03-14",
-        time: "02:22:00",
-        timezone: "Asia/Kolkata", // UTC+5:30
-        location: Location { lat: 12.9716, lon: 77.5946 },
+        date: "1990-01-01",
+        time: "12:00",
+        timezone: "Asia/Kolkata", // UTC+05:30
+        location: Location { lat: 20.0, lon: 78.0 },
     };
     
     let result = panchanga::calculate(&birth);
     
-    // 14 March 1992 at 02:22 IST is Saturday (Shanivara), not Friday
-    assert_eq!(result.vara_name, "Shanivara (Saturday)");
+    // 1 January 1990 is a Monday (Somavara)
+    assert_eq!(result.vara_name, "Somavara (Monday)");
 }
 ```
 

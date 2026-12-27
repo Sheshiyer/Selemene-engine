@@ -89,13 +89,13 @@ fn first_subject_to_birth_data(
   "report_level": "L0",
   "subjects": [{
     "role": "primary",
-    "name": "Aarav Sharma",
-    "birth_date": "1992-03-14",
-    "birth_time": "06:45",
+    "name": "Sample Subject",
+    "birth_date": "1990-01-01",
+    "birth_time": "12:00",
     "normalized_location": {
-      "display_name": "Bengaluru, Karnataka, India",
-      "latitude": 12.9716,
-      "longitude": 77.5946,
+      "display_name": "Sample Town, Sample District, India",
+      "latitude": 20.0,
+      "longitude": 78.0,
       "timezone": "Asia/Kolkata",
       "provider": "manual",
       "confidence": "exact"

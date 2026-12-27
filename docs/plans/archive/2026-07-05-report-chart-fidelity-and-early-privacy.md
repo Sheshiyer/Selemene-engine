@@ -12,7 +12,7 @@
 
 ## Background & Lessons Integrated
 
-From the 2026-07-05 solo L0 test runs (anitha-nateshan, sapna-sabharwal, cumbipuram-subramaniam-nateshan):
+From the 2026-07-05 solo L0 test runs (subject-44, subject-x2, subject-11):
 
 - Rubric currently only measures *presence* of system keywords in model output, not *fidelity* to the actual deterministic engine results supplied in `engineResultsBySubject`.
 - Private birth data (names, dates, times, lat/lng, timezones) can leak from pass output into extracted patterns; Vectorize filter catches it too late.

@@ -32,6 +32,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from local_subjects import load_subjects
+
 ROOT = Path(__file__).resolve().parent
 SELEMENE_WORKTREE = Path(
     "/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/"
@@ -41,9 +43,12 @@ SELEMENE_FIXTURES = SELEMENE_WORKTREE / "tests/fixtures/humdes"
 DEFAULT_BULK = ROOT / "output/2026-05-16_124939_bulk2"
 PARENTS_ROOT = ROOT / "parents"
 
+# The default targets are the two family subjects; without the private subjects file there are none,
+# and targets come from --target only.
 DEFAULT_TARGETS = {
-    "Cumbipuram Subramaniam Nateshan (father)": "8b92029f67ad279a128c4a70204b2de5",
-    "Anitha Nateshan (mother)":                  "bc74efac1cd572f87d9e8fb356fbd81f",
+    subject["humdes_label"]: subject["humdes_reading_id"]
+    for subject in reversed(load_subjects(required=False))
+    if subject.get("humdes_reading_id")
 }
 
 

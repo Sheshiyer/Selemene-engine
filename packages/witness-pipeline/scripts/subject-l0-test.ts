@@ -12,12 +12,18 @@ import {
 } from '../src/index.js';
 import { runFinalVerification } from '../src/orchestrator/final-verification.js';
 
-const SOLO_DIR = '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/Solos/sapna-sabharwal';
-const BATCH_INPUT = '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/witness-agents/.batch-inputs/sapna-sabharwal.json';
+// The subject is a real person, so the slug and the location come from the command line, not from this file.
+const SUBJECT = process.argv[2];
+const LOCATION = process.argv[3];
+if (!SUBJECT || !LOCATION) {
+  throw new Error('usage: subject-l0-test.ts <subject-slug> "<City, State, Country>"');
+}
+const SOLO_DIR = `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/Solos/${SUBJECT}`;
+const BATCH_INPUT = `/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/witness-agents/.batch-inputs/${SUBJECT}.json`;
 const MODE_PATH = resolve(process.cwd(), 'modes/integrated-kundali-l0.md');
 
 async function main() {
-  console.log('=== L0 Integrated Kundali Test: sapna-sabharwal ===\n');
+  console.log(`=== L0 Integrated Kundali Test: ${SUBJECT} ===\n`);
 
   // 1. Load birth + engines
   const raw = JSON.parse(await fs.readFile(BATCH_INPUT, 'utf8'));
@@ -29,7 +35,7 @@ async function main() {
 
   // 2. Intake: normalizeManualLocation + isComplete
   const normalized = normalizeManualLocation({
-    displayName: 'Bengaluru, Karnataka, India',
+    displayName: LOCATION,
     latitude: birth.latitude,
     longitude: birth.longitude,
     timezone: birth.timezone,
@@ -45,7 +51,7 @@ async function main() {
       birth_date: birth.date,
       birth_time: birth.time,
       birth_time_confidence: 'exact',
-      birth_location_query: 'Bengaluru, India',
+      birth_location_query: LOCATION,
       normalized_location: normalized,
     }],
     output: { format: 'source-pack', include_rubric: true, include_pattern_extraction: true },
@@ -122,7 +128,7 @@ async function main() {
   // 9. createSourcePack with sectionRubrics + patternLearning
   const sourcePackDir = join(SOLO_DIR, 'new-l0-source-pack');
   const sourcePack = await createSourcePack({
-    personId: 'sapna-sabharwal',
+    personId: SUBJECT,
     readingMarkdown: runResult.assembled,
     engineResults,
     outputDir: sourcePackDir,
@@ -144,7 +150,7 @@ async function main() {
 
   // 11. Summary
   const summary = {
-    solo: 'sapna-sabharwal',
+    solo: SUBJECT,
     mode: mode.frontmatter.mode,
     consciousness: 5,
     register: runResult.register,
@@ -173,12 +179,12 @@ async function main() {
 
   // Also print a one-line for "only the summary"
   console.log('\nNOESIS');
-  console.log('🗒️ TASK: L0 kundali sapna-sabharwal');
-  console.log('🔄 ITERATION on: anitha L0 flow replicated for sapna engines + birth');
+  console.log(`🗒️ TASK: L0 kundali ${SUBJECT}`);
+  console.log(`🔄 ITERATION on: L0 flow replicated for ${SUBJECT} engines + birth`);
   console.log('📃 CONTENT: passes=' + summary.passes + ' patterns=' + summary.patterns_extracted + ' words~' + summary.total_words);
   console.log('🔧 CHANGE: new-l0-result.json + new-l0-source-pack/ created');
   console.log('✅ VERIFY: rubrics captured, isComplete=true, mock upsert, source pack gate=' + summary.source_pack.gate);
-  console.log('🗣️ noesisX: L0 kundali run complete for sapna-sabharwal at consciousness 5');
+  console.log(`🗣️ noesisX: L0 kundali run complete for ${SUBJECT} at consciousness 5`);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

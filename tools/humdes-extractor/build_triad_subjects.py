@@ -1,17 +1,17 @@
 """Build the subjects-dir for witness-agents' composite-triad mode.
 
-Three subjects: Anitha (mother) + WitnessAlchemist (son) + Nateshan (father).
+Three subjects: the mother + WitnessAlchemist (son) + the father.
 
-For Anitha + Nateshan we already have HD data from humdes + Selemene (used
+For the two parents we already have HD data from humdes + Selemene (used
 by build_synastry_subjects.py). For WitnessAlchemist we pull HD from the
-existing 723/integratedreading.config.json which has the canonical chart
+existing 723/integratedreading.config.json which has the canonical
 summary. All three get Vedic placements from compute_vedic_kundali.py.
 
 Output:
-    parents/triad-anitha-witnessalchemist-nateshan/
-        01_anitha.json
+    parents/triad-<mother>-witnessalchemist-<father>/
+        01_<mother>.json
         02_witnessalchemist.json
-        03_nateshan.json
+        03_<father>.json
 """
 
 from __future__ import annotations
@@ -20,9 +20,13 @@ import json
 from datetime import datetime, timezone as tz
 from pathlib import Path
 
+from local_subjects import load_subjects
+
+MOTHER, FATHER = load_subjects()
+
 ROOT = Path(__file__).resolve().parent
 PARENTS_ROOT = ROOT / "parents"
-OUT_DIR = PARENTS_ROOT / "triad-anitha-witnessalchemist-nateshan"
+OUT_DIR = PARENTS_ROOT / f"triad-{MOTHER['slug']}-witnessalchemist-{FATHER['slug']}"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Path constants
@@ -34,11 +38,11 @@ WITNESS_INTEGRATED_CFG = Path(
     "/Volumes/madara/2026/twc-vault/01-Projects/723/integratedreading.config.json"
 )
 
-ANITHA_DIR = Path("/Volumes/madara/2026/twc-vault/01-Projects/723/anitha-nateshan-mother-reading")
-# Nateshan's reading folder was moved into _legacy/ during repo reorg.
+MOTHER_DIR = Path(MOTHER["reading_dir"])
+# The father's reading folder was moved into _legacy/ during repo reorg.
 # The cached solo synthesis (the only thing the orchestrator needs from
 # this path) is still valid — independent of the family-role correction.
-NATESHAN_DIR = Path("/Volumes/madara/2026/twc-vault/01-Projects/723/_legacy/cumbipuram-subramaniam-nateshan-father-reading")
+FATHER_DIR = Path(FATHER["reading_dir"])
 
 
 def _build_condition_str(planet_name: str, pp: dict) -> str:
@@ -114,21 +118,21 @@ def _load_kundali(bundle_dir: Path, slug_for_filename: str) -> tuple[dict, Path]
 
 # ─── Per-subject builders ───────────────────────────────────────────────
 
-def build_anitha() -> Path:
-    bundle = PARENTS_ROOT / "Anitha_Nateshan_mother"
-    kundali, kundali_md = _load_kundali(bundle, "Anitha_Nateshan")
+def build_mother() -> Path:
+    bundle = PARENTS_ROOT / MOTHER["bundle_name"]
+    kundali, kundali_md = _load_kundali(bundle, MOTHER["bundle_name"].rsplit("_", 1)[0])
     hd_input = json.load(open(bundle / "selemene/input.json"))
     hd_expected = json.load(open(bundle / "selemene/expected.json"))["expected"]
     hd_engine = json.load(open(bundle / "engine/output.json"))["result"]
 
     subject_json = {
         "source_path": str(kundali_md),
-        "subject": "Anitha Nateshan",
-        "birth_date": "1965-06-01",
-        "birth_time": "00:35",
-        "birth_place": "Bengaluru, India",
-        "latitude": 12.9768,
-        "longitude": 77.5901,
+        "subject": MOTHER["name"],
+        "birth_date": MOTHER["birth_date"],
+        "birth_time": MOTHER["birth_time"],
+        "birth_place": MOTHER["birth_place"],
+        "latitude": MOTHER["latitude"],
+        "longitude": MOTHER["longitude"],
         "timezone": "Asia/Kolkata",
         "lagna": kundali["lagna"]["sign"].split(" ")[0].lower(),
         "lagna_degree": kundali["lagna"]["deg_str"],
@@ -159,14 +163,14 @@ def build_anitha() -> Path:
         "relationship": {
             "role": "mother",
             "relations": {
-                "spouse": "nateshan",
+                "spouse": FATHER["slug"],
                 "children": ["witnessalchemist"],
             },
-            "notes": "Married to Cumbipuram Subramaniam Nateshan (the father, file 03_nateshan). Mother of Sheshnarayan / WitnessAlchemist (the son, file 02_witnessalchemist).",
+            "notes": f"Married to {FATHER['name']} (the father, file 03_{FATHER['slug']}). Mother of Sheshnarayan / WitnessAlchemist (the son, file 02_witnessalchemist).",
         },
-        "output_dir": str(ANITHA_DIR),
+        "output_dir": str(MOTHER_DIR),
     }
-    out = OUT_DIR / "01_anitha.json"
+    out = OUT_DIR / f"01_{MOTHER['slug']}.json"
     out.write_text(json.dumps(subject_json, indent=2, ensure_ascii=False))
     return out
 
@@ -235,10 +239,10 @@ def build_witnessalchemist() -> Path:
         "relationship": {
             "role": "child",
             "relations": {
-                "mother": "anitha",
-                "father": "nateshan",
+                "mother": MOTHER["slug"],
+                "father": FATHER["slug"],
             },
-            "notes": "Son of Anitha Nateshan (mother, file 01_anitha) and Cumbipuram Subramaniam Nateshan (father, file 03_nateshan). Read parent-child dyads as Putra-karaka inheritance, NEVER as Vivaha. Not a sibling to either parent.",
+            "notes": f"Son of {MOTHER['name']} (mother, file 01_{MOTHER['slug']}) and {FATHER['name']} (father, file 03_{FATHER['slug']}). Read parent-child dyads as Putra-karaka inheritance, NEVER as Vivaha. Not a sibling to either parent.",
         },
         "output_dir": str(WITNESS_READING_DIR),
     }
@@ -247,21 +251,21 @@ def build_witnessalchemist() -> Path:
     return out
 
 
-def build_nateshan() -> Path:
-    bundle = PARENTS_ROOT / "Cumbipuram_Subramaniam_Nateshan_father"
-    kundali, kundali_md = _load_kundali(bundle, "Cumbipuram_Subramaniam_Nateshan")
+def build_father() -> Path:
+    bundle = PARENTS_ROOT / FATHER["bundle_name"]
+    kundali, kundali_md = _load_kundali(bundle, FATHER["bundle_name"].rsplit("_", 1)[0])
     hd_input = json.load(open(bundle / "selemene/input.json"))
     hd_expected = json.load(open(bundle / "selemene/expected.json"))["expected"]
     hd_engine = json.load(open(bundle / "engine/output.json"))["result"]
 
     subject_json = {
         "source_path": str(kundali_md),
-        "subject": "Cumbipuram Subramaniam Nateshan",
-        "birth_date": "1960-11-20",
-        "birth_time": "17:15",
-        "birth_place": "Bengaluru, India",
-        "latitude": 12.9768,
-        "longitude": 77.5901,
+        "subject": FATHER["name"],
+        "birth_date": FATHER["birth_date"],
+        "birth_time": FATHER["birth_time"],
+        "birth_place": FATHER["birth_place"],
+        "latitude": FATHER["latitude"],
+        "longitude": FATHER["longitude"],
         "timezone": "Asia/Kolkata",
         "lagna": kundali["lagna"]["sign"].split(" ")[0].lower(),
         "lagna_degree": kundali["lagna"]["deg_str"],
@@ -292,21 +296,21 @@ def build_nateshan() -> Path:
         "relationship": {
             "role": "father",
             "relations": {
-                "spouse": "anitha",
+                "spouse": MOTHER["slug"],
                 "children": ["witnessalchemist"],
             },
-            "notes": "Married to Anitha Nateshan (the mother, file 01_anitha). Father of Sheshnarayan / WitnessAlchemist (the son, file 02_witnessalchemist).",
+            "notes": f"Married to {MOTHER['name']} (the mother, file 01_{MOTHER['slug']}). Father of Sheshnarayan / WitnessAlchemist (the son, file 02_witnessalchemist).",
         },
-        "output_dir": str(NATESHAN_DIR),
+        "output_dir": str(FATHER_DIR),
     }
-    out = OUT_DIR / "03_nateshan.json"
+    out = OUT_DIR / f"03_{FATHER['slug']}.json"
     out.write_text(json.dumps(subject_json, indent=2, ensure_ascii=False))
     return out
 
 
 def main() -> int:
     print(f"Output: {OUT_DIR}")
-    for name, builder in [("anitha", build_anitha), ("witnessalchemist", build_witnessalchemist), ("nateshan", build_nateshan)]:
+    for name, builder in [("mother", build_mother), ("witnessalchemist", build_witnessalchemist), ("father", build_father)]:
         p = builder()
         size = p.stat().st_size
         print(f"  {p.name}  ({size} bytes)")
@@ -315,7 +319,7 @@ def main() -> int:
     print(f"  node --import tsx scripts/integratedreading-mode.ts \\")
     print(f"    --mode composite-triad \\")
     print(f"    --subjects-dir {OUT_DIR} \\")
-    print(f"    --output-dir /Volumes/madara/2026/twc-vault/01-Projects/723/family-triad-anitha-witnessalchemist-nateshan \\")
+    print(f"    --output-dir /Volumes/madara/2026/twc-vault/01-Projects/723/family-triad-{MOTHER['slug']}-witnessalchemist-{FATHER['slug']} \\")
     print(f"    --skip-solos")
     return 0
 

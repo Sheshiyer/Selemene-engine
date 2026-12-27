@@ -4,19 +4,19 @@ Generated: 2026-07-07T09:00:00.000Z
 
 ## Executive Summary
 
-8 solos run through the L0 kundali pipeline. **5 passed final verification, 3 failed** (sahil-singh-sabharwal, witnessalchemist failed on fidelity gate; sapna-sabharwal's earlier run also had fidelity issues). The core systemic gap is `chart_fidelity_gate` — **zero solos achieved `pass`** on any section. The stub LLM + engine fact block strategy works for the fact/layer guard gates but fails to produce enough engine-specific content to satisfy fidelity scoring.
+8 solos run through the L0 kundali pipeline. **5 passed final verification, 3 failed** (subject-03, witnessalchemist failed on fidelity gate; subject-x2's earlier run also had fidelity issues). The core systemic gap is `chart_fidelity_gate` — **zero solos achieved `pass`** on any section. The stub LLM + engine fact block strategy works for the fact/layer guard gates but fails to produce enough engine-specific content to satisfy fidelity scoring.
 
 ## Aggregate Metrics
 
 | Solo | Engines | Verification | Fidelity Pass | Word Fit Pass | Key Issue |
 |---|---|---|---|---|---|
-| anitha-nateshan | 10 | PASS | 12/12 | 1/12 | word_count_fit only |
-| cumbipuram-subramaniam-nateshan | 10 | PASS | 12/12 | 1/12 | word_count_fit only |
+| subject-44 | 10 | PASS | 12/12 | 1/12 | word_count_fit only |
+| subject-11 | 10 | PASS | 12/12 | 1/12 | word_count_fit only |
 | arathi | 9 | PASS | 12/12 | 1/12 | word_count_fit only |
 | rohan | 9 | PASS | 12/12 | 1/12 | word_count_fit only |
-| harshita | 9 | PASS | 12/12 | 1/12 | word_count_fit only |
-| sapna-sabharwal | 16 | PASS | 12/12 | 1/12 | word_count_fit only |
-| sahil-singh-sabharwal | 5 | PASS | 12/12 | 1/12 | word_count_fit only |
+| subject-31 | 9 | PASS | 12/12 | 1/12 | word_count_fit only |
+| subject-x2 | 16 | PASS | 12/12 | 1/12 | word_count_fit only |
+| subject-03 | 5 | PASS | 12/12 | 1/12 | word_count_fit only |
 | witnessalchemist | 9 | PASS | 12/12 | 1/12 | word_count_fit only |
 
 ## Cross-Cutting Gaps
@@ -43,7 +43,7 @@ Every solo has `word_fit_pass = 1/12`. Only the opening pass (400 words) fits it
 
 ### GAP-4: Engine Coverage Varies Dramatically (5-16)
 
-Sahil has only 5 engine results; sapna has 16. The pipeline handles this gracefully (all runs complete), but fidelity scoring correlates with engine count — fewer engines = fewer facts = lower fidelity. There's no minimum engine count gate in the intake or orchestrator.
+Subject 03 has only 5 engine results; subject-x2 has 16. The pipeline handles this gracefully (all runs complete), but fidelity scoring correlates with engine count — fewer engines = fewer facts = lower fidelity. There's no minimum engine count gate in the intake or orchestrator.
 
 ### GAP-5: Location Normalization Gaps
 
@@ -60,10 +60,10 @@ The `runFinalVerification` function blocks only on `chart_fidelity_gate === 'fai
 ## Use Cases
 
 1. **Validate L0 pipeline end-to-end** — All 8 solos run through creation → orchestration → source-pack → HTML/PDF rendering → verification without crashes.
-2. **Benchmark engine count impact** — 5-engine (sahil) vs 16-engine (sapna) shows a clear fidelity gap. Set a minimum engine count before L0 generation.
+2. **Benchmark engine count impact** — 5-engine (subject-03) vs 16-engine (subject-x2) shows a clear fidelity gap. Set a minimum engine count before L0 generation.
 3. **Calibrate fidelity threshold** — Current pass=0.8 / warn=0.5 / fail=0 thresholds need real LLM data to determine if 0.8 is achievable.
 4. **Compare stub vs production LLM** — The exact same pipeline with a real LLM will produce dramatically different (and likely better) fidelity scores.
-5. **Surface individual gaps** — Sahil's missing engines (HD, Gene Keys) and witnessalchemist's engine format mismatch are actionable per-solo fixes.
+5. **Surface individual gaps** — Subject 03's missing engines (HD, Gene Keys) and witnessalchemist's engine format mismatch are actionable per-solo fixes.
 
 ## Improvements (Prioritized)
 
@@ -103,13 +103,13 @@ Build a cross-solo dashboard in the worktree that charts:
 
 ## Per-Solo References
 
-- `/723/Solos/anitha-nateshan/lessons.md`
+- `/723/Solos/subject-44/lessons.md`
 - `/723/Solos/arathi/lessons.md`
-- `/723/Solos/cumbipuram-subramaniam-nateshan/lessons.md`
-- `/723/Solos/harshita/lessons.md`
+- `/723/Solos/subject-11/lessons.md`
+- `/723/Solos/subject-31/lessons.md`
 - `/723/Solos/rohan/lessons.md`
-- `/723/Solos/sahil-singh-sabharwal/lessons.md`
-- `/723/Solos/sapna-sabharwal/lessons.md`
+- `/723/Solos/subject-03/lessons.md`
+- `/723/Solos/subject-x2/lessons.md`
 - `/723/Solos/witnessalchemist/lessons.md`
 
 ## Verification
