@@ -2,8 +2,8 @@
   "generated_at": "2026-03-13",
   "inventory_scope": "/api/v1",
   "source": "crates/noesis-api/src/lib.rs",
-  "path_count": 128,
-  "route_count": 140,
+  "path_count": 129,
+  "route_count": 141,
   "routes": [
     {
       "path": "/auth/register",
@@ -1212,6 +1212,17 @@
         {
           "method": "POST",
           "handler": "vedic_chart_handler"
+        }
+      ]
+    },
+    {
+      "path": "/charts/vedic-lineage",
+      "auth_requirement": "bearer_or_api_key",
+      "uses_orchestrator": false,
+      "methods": [
+        {
+          "method": "POST",
+          "handler": "vedic_lineage_handler"
         }
       ]
     },
