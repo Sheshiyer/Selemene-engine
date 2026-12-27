@@ -16,6 +16,9 @@ pub const GANDANTA_JUNCTION_WIDTH_DEG: f64 = 10.0 / 3.0;
 /// Near-boundary flag threshold outside the Gandanta band (degrees).
 pub const GANDANTA_NEAR_BOUNDARY_DEG: f64 = 0.5;
 
+/// Float64 boundary tolerance for exact rational `10.0 / 3.0` (3°20′) Gandanta edges.
+pub const GANDANTA_BOUNDARY_EPSILON: f64 = 1e-12;
+
 /// Side of a water-to-fire Gandanta junction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -103,8 +106,8 @@ pub fn gandanta_point(body: Planet, longitude: f64) -> VedicApiResult<GandantaPo
         ZodiacSign::Aries | ZodiacSign::Leo | ZodiacSign::Sagittarius
     );
 
-    let is_water_end = is_water_sign && degree >= (30.0 - band);
-    let is_fire_start = is_fire_sign && degree <= band;
+    let is_water_end = is_water_sign && degree >= (30.0 - band) - GANDANTA_BOUNDARY_EPSILON;
+    let is_fire_start = is_fire_sign && degree <= band + GANDANTA_BOUNDARY_EPSILON;
     let in_gandanta = is_water_end || is_fire_start;
 
     let distance_to_band_deg = if is_water_sign {
@@ -123,8 +126,9 @@ pub fn gandanta_point(body: Planet, longitude: f64) -> VedicApiResult<GandantaPo
         None
     };
 
-    let near_boundary =
-        !in_gandanta && distance_to_band_deg.is_some_and(|d| d <= GANDANTA_NEAR_BOUNDARY_DEG);
+    let near_boundary = !in_gandanta
+        && distance_to_band_deg
+            .is_some_and(|d| d <= GANDANTA_NEAR_BOUNDARY_DEG + GANDANTA_BOUNDARY_EPSILON);
 
     let diagnostic_flag = if in_gandanta {
         Some("truth-testing-knot".to_string())
@@ -168,16 +172,16 @@ pub fn calculate_gandanta(
 
     let citations = vec![
         SutraCitation::new(
-            "BPHS",
-            "89 / Nakshatra-Rashi Sandhi",
+            "BPHS & Muhurta Chintamani",
+            "BPHS Ch. 92/94; Muhurta Chintamani Ch. 2",
             ProvenanceStatus::TextuallyConfirmed,
-            "3°20′ (one Nakshatra pada) water-to-fire Gandanta junctions at Cancer/Leo, Scorpio/Sagittarius, and Pisces/Aries.",
+            "3°20′ (one Nakshatra pada) water-to-fire Gandanta junctions at Ashlesha-Magha (Cancer/Leo), Jyeshtha-Mula (Scorpio/Sagittarius), and Revati-Ashwini (Pisces/Aries).",
         ),
         SutraCitation::new(
-            "SJC / Visti Larsen Parampara",
-            "Gandanta truth-testing knot & Shreem guidance",
+            "Mantra Shastra / Sri Vidya",
+            "Mantra Shastra / Sri Vidya",
             ProvenanceStatus::ParamparaOral,
-            "Flags Gandanta points as truth-testing knots and attaches Shreem strictly as practice guidance (not calculation).",
+            "Shreem (Sha + Ra + Ee + Bindu) attached strictly as practice guidance (not calculation); truth-testing-knot is an advisory diagnostic flag.",
         ),
     ];
 

@@ -43,7 +43,8 @@ pub use chakra::{
 };
 pub use gandanta::{
     calculate_gandanta, gandanta_point, GandantaEdge, GandantaPoint, GandantaReport,
-    ShreemComponents, ShreemReference, GANDANTA_JUNCTION_WIDTH_DEG, GANDANTA_NEAR_BOUNDARY_DEG,
+    ShreemComponents, ShreemReference, GANDANTA_BOUNDARY_EPSILON, GANDANTA_JUNCTION_WIDTH_DEG,
+    GANDANTA_NEAR_BOUNDARY_DEG,
 };
 pub use karakas::{
     calculate_karakas, karakas_eight_graha_visti, karakas_seven_graha, FemaleChartGuidance,
@@ -211,22 +212,22 @@ pub fn derive_lineage_bundle(
 
     let citations = vec![
         SutraCitation::new(
-            "BPHS",
-            "6.22-24, 29.1-4, 32.1-17, 89",
+            "BPHS & Muhurta Chintamani",
+            "BPHS 6.13-14, 29.1-5, 30.1-6, 32.1-5, 43.31-39, 46.157, Ch. 80, Ch. 92/94; Muhurta Chintamani Ch. 2",
             ProvenanceStatus::TextuallyConfirmed,
-            "Core Dasamsa (D10), Arudha Pada exceptions, Chara Karaka ranking, and Gandanta sandhi foundations.",
+            "Core Dasamsa (D10), Arudha Pada exceptions, Chara Karaka ranking, dual-lordship scope, Stri Jataka female-chart adjustments, and Gandanta sandhi foundations.",
         ),
         SutraCitation::new(
             "Jaimini Upadesa Sutras",
-            "1.1.11-18, 1.1.29-30",
+            "JUS 1.1.10-18, 1.1.29-31, 1.4.1-3, 2.1.1-66, 2.3.5-14",
             ProvenanceStatus::TextuallyConfirmed,
-            "Chara Karaka ordering and Arudha/Upapada projections with 7-graha default preserved.",
+            "Canonical Chara Karaka ordering (AK, AmK, BK, MK, PiK, PK, GK, DK), Arudha/Upapada projections, dual-lordship tie-breakers, and longevity taxonomy reference.",
         ),
         SutraCitation::new(
-            "SJC / Visti Larsen Parampara",
-            "noesis.vedic-lineage.v1",
+            "SJC / Visti Larsen & Sri Vidya Parampara",
+            "Ashta-Dik / Narada Purana Ashtadala Padma; SJVC Acchadana Drishti; Mantra Shastra",
             ProvenanceStatus::ParamparaOral,
-            "8-graha Visti karaka variant, Dig/Kala Chakra wheels, AK<->DK synastry, 5th-lord axis, Personal Akshaya Tritiya, and female-chart guidance.",
+            "8-graha Visti karaka variant & shallow DK, Dig/Kala Chakra wheels, AK<->DK synastry, 5th-lord axis, Personal Akshaya Tritiya, and Shreem practice-only reference.",
         ),
     ];
 

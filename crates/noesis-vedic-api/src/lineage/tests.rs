@@ -129,11 +129,11 @@ fn test_subject_a_anchor_parity() {
     assert!(p_pos < j_pos, "parashara must serialize before jaimini");
 
     // Specialization & D10 Jupiter = Sagittarius (OpenUnconfirmed)
+    // Per BPHS 46.157, Pisces is ruled solely by Jupiter (no Ketu co-lord).
     let spec = specialization_and_niche(&chart).expect("specialization");
     assert_eq!(spec.fifth_house_sign, ZodiacSign::Pisces);
-    assert_eq!(spec.fifth_lords.len(), 2);
+    assert_eq!(spec.fifth_lords.len(), 1);
     assert_eq!(spec.fifth_lords[0].body, Planet::Jupiter);
-    assert_eq!(spec.fifth_lords[1].body, Planet::Ketu);
     assert_eq!(spec.d10_jupiter.sign, ZodiacSign::Sagittarius);
     assert_eq!(
         spec.d10_jupiter.lookup,
@@ -307,6 +307,10 @@ fn test_cross_chart_arudha_locks_and_kala_chakra_synastry_bundle() {
     let sl_ab = a_to_b.sign_lord_linkage.as_ref().unwrap();
     assert!(sl_ab.ak_dispositor_opposite_dk);
     assert_eq!(sl_ab.matched_pair, Some((Planet::Moon, Planet::Jupiter)));
+    assert_eq!(
+        sl_ab.matched_pairs,
+        vec![("Moon".to_string(), "Jupiter".to_string())]
+    );
 
     let b_to_a = &syn8.links[1];
     assert_eq!(b_to_a.from_subject, "subject_b");
@@ -317,6 +321,10 @@ fn test_cross_chart_arudha_locks_and_kala_chakra_synastry_bundle() {
     let sl_ba = b_to_a.sign_lord_linkage.as_ref().unwrap();
     assert!(sl_ba.ak_dispositor_opposite_dk);
     assert_eq!(sl_ba.matched_pair, Some((Planet::Mercury, Planet::Rahu)));
+    assert_eq!(
+        sl_ba.matched_pairs,
+        vec![("Mercury".to_string(), "Rahu".to_string())]
+    );
 
     // Serde JSON roundtrip (exact equality on all discrete/structural fields; < 1e-12 on f64)
     let serialized = serde_json::to_string(&bundle).expect("serialize bundle");
@@ -661,4 +669,277 @@ fn test_input_validation_guards() {
         active_periods: None,
     };
     assert!(derive_lineage_bundle(&input_a, &empty_id).is_err());
+}
+
+#[test]
+fn test_canonical_eight_graha_karaka_order_pik_is_fifth() {
+    // Distinct descending ages:
+    // 1 AK: Jupiter (29.76), 2 AmK: Sun (26.35), 3 BK: Venus (22.10), 4 MK: Mercury (18.40),
+    // 5 PiK: Moon (14.50), 6 PK: Mars (11.20), 7 GK: Saturn (7.05), 8 DK: Rahu (5.18)
+    let chart = synthetic_subject_a_chart();
+    let k8 = karakas_eight_graha_visti(&chart.positions, ChartGender::Unspecified)
+        .expect("8-graha karakas");
+    assert_eq!(k8.status, KarakaStatus::Available);
+
+    let expected = [
+        (KarakaRole::Ak, Planet::Jupiter),
+        (KarakaRole::Amk, Planet::Sun),
+        (KarakaRole::Bk, Planet::Venus),
+        (KarakaRole::Mk, Planet::Mercury),
+        (KarakaRole::Pik, Planet::Moon),
+        (KarakaRole::Pk, Planet::Mars),
+        (KarakaRole::Gk, Planet::Saturn),
+        (KarakaRole::Dk, Planet::Rahu),
+    ];
+    assert_eq!(KarakaRole::ROLES_8[4], KarakaRole::Pik);
+    for (idx, (role, expected_body)) in expected.iter().enumerate() {
+        let entry = k8.role(*role).expect("role present");
+        assert_eq!(entry.body, *expected_body, "rank {} ({})", idx + 1, role.as_str());
+        assert_eq!(k8.ranked[idx].body, *expected_body);
+    }
+}
+
+#[test]
+fn test_bphs_46_157_fifth_lord_dual_lordship_only_scorpio_and_aquarius() {
+    let base_positions = synthetic_subject_a_chart().positions;
+
+    // Scorpio Lagna -> 5th = Pisces -> solely Jupiter (no Ketu co-lord)
+    let scorpio_lagna = LineageChart::new(222.11, base_positions).unwrap();
+    let spec_pisces = specialization_and_niche(&scorpio_lagna).unwrap();
+    assert_eq!(spec_pisces.fifth_house_sign, ZodiacSign::Pisces);
+    let pisces_lords: Vec<Planet> = spec_pisces.fifth_lords.iter().map(|e| e.body).collect();
+    assert_eq!(pisces_lords, vec![Planet::Jupiter]);
+
+    // Cancer Lagna -> 5th = Scorpio -> [Mars, Ketu]
+    let cancer_lagna = LineageChart::new(100.0, base_positions).unwrap();
+    let spec_scorpio = specialization_and_niche(&cancer_lagna).unwrap();
+    assert_eq!(spec_scorpio.fifth_house_sign, ZodiacSign::Scorpio);
+    let scorpio_lords: Vec<Planet> = spec_scorpio.fifth_lords.iter().map(|e| e.body).collect();
+    assert_eq!(scorpio_lords, vec![Planet::Mars, Planet::Ketu]);
+
+    // Libra Lagna -> 5th = Aquarius -> [Saturn, Rahu]
+    let libra_lagna = LineageChart::new(190.0, base_positions).unwrap();
+    let spec_aquarius = specialization_and_niche(&libra_lagna).unwrap();
+    assert_eq!(spec_aquarius.fifth_house_sign, ZodiacSign::Aquarius);
+    let aquarius_lords: Vec<Planet> = spec_aquarius.fifth_lords.iter().map(|e| e.body).collect();
+    assert_eq!(aquarius_lords, vec![Planet::Saturn, Planet::Rahu]);
+}
+
+#[test]
+fn test_dasamsa_upper_sign_epsilon_boundary_snap() {
+    // 59.9999999999999° is within 1e-12 of 60° (Gemini 0°), must snap to Gemini div 1 (NOT Libra!)
+    let d = dasamsa_sign(59.9999999999999_f64).expect("upper sign boundary snap");
+    assert_eq!(d.sign, ZodiacSign::Gemini);
+    assert_eq!(d.division, 1);
+    assert!((d.longitude - 60.0).abs() < 1e-9);
+    assert_eq!(calculate_dasamsa_sign(59.9999999999999_f64), ZodiacSign::Gemini);
+
+    // 359.9999999999999° wraps cleanly to Aries div 1 (0°)
+    let wrap = dasamsa_sign(359.9999999999999_f64).expect("360 wrap snap");
+    assert_eq!(wrap.sign, ZodiacSign::Aries);
+    assert_eq!(wrap.division, 1);
+    assert!((wrap.longitude - 0.0).abs() < 1e-9);
+    assert_eq!(calculate_dasamsa_sign(359.9999999999999_f64), ZodiacSign::Aries);
+
+    // Every upper-sign boundary (s+1)*30 - 1e-13 snaps cleanly to next sign's div 1
+    for s in 0u8..12 {
+        let next_s = (s + 1) % 12;
+        let expected_start = if next_s % 2 == 0 {
+            next_s
+        } else {
+            (next_s + 8) % 12
+        };
+        let expected = sign_from_index(expected_start);
+        let lon = ((s + 1) as f64) * 30.0 - 1e-13;
+        let pos = dasamsa_sign(lon).unwrap();
+        assert_eq!(pos.sign, expected, "upper-sign snap for sign {}", s);
+        assert_eq!(pos.division, 1);
+        assert_eq!(calculate_dasamsa_sign(lon), expected);
+    }
+
+    // Non-finite floats guarded cleanly
+    assert!(dasamsa_sign(f64::NAN).is_err());
+    assert!(dasamsa_sign(f64::NEG_INFINITY).is_err());
+    assert_eq!(calculate_dasamsa_sign(f64::NAN), ZodiacSign::Aries);
+    assert_eq!(calculate_dasamsa_sign(f64::INFINITY), ZodiacSign::Aries);
+}
+
+#[test]
+fn test_gandanta_exact_ten_thirds_float64_boundaries() {
+    // Exact 26°40′ Scorpio (210 + 80/3) and 3°20′ Sagittarius (240 + 10/3)
+    let scorpio_edge = gandanta_point(Planet::Moon, 210.0 + 80.0 / 3.0).unwrap();
+    assert!(scorpio_edge.in_gandanta);
+    assert_eq!(scorpio_edge.sign, ZodiacSign::Scorpio);
+    assert_eq!(scorpio_edge.edge, Some(GandantaEdge::WaterEnd));
+    assert_eq!(
+        scorpio_edge.diagnostic_flag.as_deref(),
+        Some("truth-testing-knot")
+    );
+
+    let sag_edge = gandanta_point(Planet::Mars, 240.0 + 10.0 / 3.0).unwrap();
+    assert!(sag_edge.in_gandanta);
+    assert_eq!(sag_edge.sign, ZodiacSign::Sagittarius);
+    assert_eq!(sag_edge.edge, Some(GandantaEdge::FireStart));
+    assert_eq!(
+        sag_edge.diagnostic_flag.as_deref(),
+        Some("truth-testing-knot")
+    );
+
+    // Verify the remaining two water/fire junctions as well
+    assert!(gandanta_point(Planet::Sun, 90.0 + 80.0 / 3.0).unwrap().in_gandanta);
+    assert!(gandanta_point(Planet::Sun, 120.0 + 10.0 / 3.0).unwrap().in_gandanta);
+    assert!(gandanta_point(Planet::Sun, 330.0 + 80.0 / 3.0).unwrap().in_gandanta);
+    assert!(gandanta_point(Planet::Sun, 10.0 / 3.0).unwrap().in_gandanta);
+}
+
+#[test]
+fn test_kala_chakra_unavailable_dual_matched_pairs_and_ketu_wheel_exclusion() {
+    // 1) Degree tie -> SynastryAsymmetry::Unavailable (never Unlinked)
+    let mut tied_a = synthetic_subject_a_chart();
+    tied_a.positions.moon = 116.35; // exact tie in sign degree (26.35°) with Sun
+    let chart_b = synthetic_subject_b_chart();
+    let syn_tie = kala_chakra_synastry(
+        "subject_a",
+        &tied_a,
+        "subject_b",
+        &chart_b,
+        KarakaScheme::EightGrahaVisti,
+    )
+    .expect("synastry returns Unavailable rather than error");
+    assert_eq!(syn_tie.asymmetry, SynastryAsymmetry::Unavailable);
+    assert_eq!(syn_tie.links[0].status, KalaChakraLinkStatus::Unavailable);
+    assert_eq!(syn_tie.links[1].status, KalaChakraLinkStatus::Unavailable);
+
+    // 2) Dual dispositor match + Ketu co-occupying AK's sign:
+    // Chart X: AK = Sun in Cancer (dispositor = Moon), Ketu also in Cancer (center axis),
+    //          Mars also in Cancer (wheel body).
+    // Chart Y: DK = Jupiter in Taurus (dispositor = Venus).
+    // Check X -> Y:
+    //   - ak_dispositor (Moon) opposite dk (Jupiter) -> true: ("Moon", "Jupiter")
+    //   - dk_dispositor (Venus) opposite ak (Sun) -> true: ("Venus", "Sun")
+    //   -> BOTH pairs must appear in matched_pairs!
+    //   - bodies_with_ak contains Ketu & Mars; wheel_bodies_with_ak excludes Ketu!
+    let chart_x = LineageChart::new(
+        10.0,
+        GrahaPositions {
+            sun: 118.0,     // Cancer 28° (AK)
+            moon: 45.0,     // Taurus 15°
+            mars: 102.0,    // Cancer 12° (co-occupies AK sign, wheel body)
+            mercury: 79.0,  // Gemini 19°
+            jupiter: 136.0, // Leo 16°
+            venus: 171.0,   // Virgo 21°
+            saturn: 190.0,  // Libra 10°
+            rahu: 295.0,    // Capricorn 25° (reversed age 5° -> DK)
+            ketu: 115.0,    // Cancer 25° (co-occupies AK sign, excluded from wheel_bodies_with_ak)
+        },
+    )
+    .unwrap();
+    let chart_y = LineageChart::new(
+        10.0,
+        GrahaPositions {
+            sun: 145.0,     // Leo 25° (AK)
+            moon: 199.0,    // Libra 19°
+            mars: 164.0,    // Virgo 14°
+            mercury: 129.0, // Leo 9°
+            jupiter: 31.5,  // Taurus 1.5° (DK, dispositor = Venus opposite Sun!)
+            venus: 231.0,   // Scorpio 21°
+            saturn: 256.0,  // Sagittarius 16°
+            rahu: 322.0,    // Aquarius 22° (reversed age 8°)
+            ketu: 142.0,    // Leo 22°
+        },
+    )
+    .unwrap();
+
+    let syn_dual = kala_chakra_synastry(
+        "subject_x",
+        &chart_x,
+        "subject_y",
+        &chart_y,
+        KarakaScheme::EightGrahaVisti,
+    )
+    .unwrap();
+    let x_to_y = &syn_dual.links[0];
+    let sl = x_to_y.sign_lord_linkage.as_ref().unwrap();
+    assert!(sl.ak_dispositor_opposite_dk);
+    assert!(sl.dk_dispositor_opposite_ak);
+    assert_eq!(
+        sl.matched_pairs,
+        vec![
+            ("Moon".to_string(), "Jupiter".to_string()),
+            ("Venus".to_string(), "Sun".to_string()),
+        ]
+    );
+    let cm = x_to_y.conjunction_modifiers.as_ref().unwrap();
+    assert!(cm.bodies_with_ak.contains(&Planet::Ketu));
+    assert!(cm.bodies_with_ak.contains(&Planet::Mars));
+    assert!(!cm.wheel_bodies_with_ak.contains(&Planet::Ketu));
+    assert!(cm.wheel_bodies_with_ak.contains(&Planet::Mars));
+}
+
+#[test]
+fn test_verified_classical_sutra_and_shloka_citations_across_modules() {
+    let chart_a = synthetic_subject_a_chart();
+    let chart_b = synthetic_subject_b_chart();
+
+    let k8_female = karakas_eight_graha_visti(&chart_b.positions, ChartGender::Female).unwrap();
+    assert!(k8_female
+        .citations
+        .iter()
+        .any(|c| c.reference == "JUS 1.1.10-18; BPHS 32.1-5" && c.status == ProvenanceStatus::TextuallyConfirmed));
+    assert!(k8_female
+        .citations
+        .iter()
+        .any(|c| c.reference.contains("JUS 1.1.18") && c.status == ProvenanceStatus::ParamparaOral));
+    assert!(k8_female.citations.iter().any(|c| {
+        c.reference == "BPHS Ch. 80 (Stri Jataka); JUS 1.1.18, 1.4.1-3"
+            && c.status == ProvenanceStatus::TextuallyConfirmed
+    }));
+
+    let arudhas = arudhas_parashara_jaimini(&chart_a).unwrap();
+    assert!(arudhas.citations.iter().any(|c| {
+        c.reference == "BPHS 29.1-5, 30.1-6; JUS 1.1.29-31, 1.4.1-3"
+            && c.status == ProvenanceStatus::TextuallyConfirmed
+    }));
+    assert!(arudhas.citations.iter().any(|c| {
+        c.reference == "BPHS 46.157; JUS 2.3.5-14"
+            && c.note.contains("SjvcDiscardInSign")
+            && c.note.contains("OwnSignStronger")
+    }));
+
+    let spec = specialization_and_niche(&chart_a).unwrap();
+    assert!(spec
+        .citations
+        .iter()
+        .any(|c| c.reference == "BPHS 6.13-14" && c.status == ProvenanceStatus::TextuallyConfirmed));
+
+    let gand = calculate_gandanta(&chart_a.positions, Some(chart_a.lagna)).unwrap();
+    assert!(gand.citations.iter().any(|c| {
+        c.reference == "BPHS Ch. 92/94; Muhurta Chintamani Ch. 2"
+            && c.status == ProvenanceStatus::TextuallyConfirmed
+    }));
+    assert!(gand.citations.iter().any(|c| {
+        c.reference == "Mantra Shastra / Sri Vidya" && c.status == ProvenanceStatus::ParamparaOral
+    }));
+
+    let chakra = dig_vs_kala_overlay();
+    assert!(chakra.citations.iter().any(|c| {
+        c.reference.contains("Ashta-Dik")
+            && c.reference.contains("BPHS 3.35")
+            && c.reference.contains("Narada Purana / Sanjay Rath Ashtadala Padma")
+            && c.status == ProvenanceStatus::ParamparaOral
+    }));
+
+    let timing = personal_akshaya_tritiya(&chart_a, None).unwrap();
+    assert!(timing.citations.iter().any(|c| {
+        c.reference == "SJVC Acchadana Drishti (3rd from natal Jupiter)"
+            && c.status == ProvenanceStatus::ParamparaOral
+    }));
+
+    let longevity = LongevitySelectorSpec::default();
+    assert!(longevity.tier.is_none());
+    assert!(longevity.citations.iter().any(|c| {
+        c.reference
+            == "BPHS 43.31-39; JUS 2.1.1-66; Charaka Indriya Sthana / Prasna Marga (Niyata/Aniyata)"
+            && c.status == ProvenanceStatus::ParamparaOral
+    }));
 }

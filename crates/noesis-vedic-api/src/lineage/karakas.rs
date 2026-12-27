@@ -33,7 +33,7 @@ pub enum KarakaScheme {
     EightGrahaVisti,
 }
 
-/// Chara Karaka role label.
+/// Chara Karaka role label in canonical Jaimini Upadesa Sutras 1.1.11-18 order (`PiK` is 5th).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum KarakaRole {
     #[serde(rename = "AK")]
@@ -44,12 +44,12 @@ pub enum KarakaRole {
     Bk,
     #[serde(rename = "MK")]
     Mk,
+    #[serde(rename = "PiK")]
+    Pik,
     #[serde(rename = "PK")]
     Pk,
     #[serde(rename = "GK")]
     Gk,
-    #[serde(rename = "PiK")]
-    Pik,
     #[serde(rename = "DK")]
     Dk,
 }
@@ -80,15 +80,15 @@ impl KarakaRole {
         KarakaRole::Dk,
     ];
 
-    /// Role ordering for the 8-graha scheme.
+    /// Role ordering for the 8-graha scheme (canonical JUS 1.1.11-18 / BPHS Ch. 32: PiK is 5th).
     pub const ROLES_8: [KarakaRole; 8] = [
         KarakaRole::Ak,
         KarakaRole::Amk,
         KarakaRole::Bk,
         KarakaRole::Mk,
+        KarakaRole::Pik,
         KarakaRole::Pk,
         KarakaRole::Gk,
-        KarakaRole::Pik,
         KarakaRole::Dk,
     ];
 }
@@ -133,6 +133,7 @@ pub struct FemaleChartGuidance {
     pub romantic_suitor_reference: String,
     pub family_spouse_reference: String,
     pub mars_note: String,
+    pub eighth_house_note: String,
     pub dk_note: String,
     pub ul_note: String,
 }
@@ -148,6 +149,9 @@ impl Default for FemaleChartGuidance {
                 "7th from Jupiter (spouse/family foundation in female charts)".to_string(),
             mars_note: "Mars governs drive/passion/transition in SJC female-chart notes"
                 .to_string(),
+            eighth_house_note:
+                "8th house (Mangalya) is weighted alongside 2nd from UL for marital continuity"
+                    .to_string(),
             dk_note: "Chara DK is a gender-neutral partner soul (Atma) / grounding indicator"
                 .to_string(),
             ul_note:
@@ -286,43 +290,35 @@ pub fn karakas_eight_graha_visti(
 }
 
 fn karaka_citations(scheme: KarakaScheme, chart_gender: ChartGender) -> Vec<SutraCitation> {
-    let mut out = vec![
-        SutraCitation::new(
-            "BPHS",
-            "32.1-17",
-            ProvenanceStatus::TextuallyConfirmed,
-            match scheme {
-                KarakaScheme::SevenGraha => {
-                    "Seven-graha Chara Karaka ranking (Sun-Saturn, nodes excluded); preserves together-vedic.v1 default."
-                }
-                KarakaScheme::EightGrahaVisti => {
-                    "Eight-graha Chara Karaka ranking (Sun-Saturn plus Rahu measured reversed as 30° - deg; Ketu excluded)."
-                }
-            },
-        ),
-        SutraCitation::new(
-            "Jaimini Upadesa Sutras",
-            "1.1.11-18",
-            ProvenanceStatus::TextuallyConfirmed,
-            "Atmakaraka through Darakaraka ordered by longitude traversed in sign; degree ties (< 1e-9°) remain unresolved.",
-        ),
-    ];
+    let mut out = vec![SutraCitation::new(
+        "Jaimini Upadesa Sutras & BPHS",
+        "JUS 1.1.10-18; BPHS 32.1-5",
+        ProvenanceStatus::TextuallyConfirmed,
+        match scheme {
+            KarakaScheme::SevenGraha => {
+                "Seven-graha Chara Karaka ranking (Sun-Saturn, nodes excluded); preserves together-vedic.v1 default; degree ties (< 1e-9°) remain unresolved."
+            }
+            KarakaScheme::EightGrahaVisti => {
+                "Eight-graha SJVC/Visti variant includes Rahu (30° - deg) in canonical AK, AmK, BK, MK, PiK, PK, GK, DK order; Ketu excluded; direct planets stay forward even when retrograde."
+            }
+        },
+    )];
 
     if scheme == KarakaScheme::EightGrahaVisti {
         out.push(SutraCitation::new(
-            "SJC / Visti Larsen Parampara",
-            "Chara Karaka 8-graha & shallow DK note",
+            "Visti Larsen / SJVC Oral Parampara",
+            "Visti Larsen / SJVC commentary on JUS 1.1.18",
             ProvenanceStatus::ParamparaOral,
-            "Direct grahas retain forward sign degrees even when retrograde; Rahu is reversed; DK <= 2° flags shallow DK.",
+            "Advisory shallow DK flag when DK degree-in-sign <= 2°.",
         ));
     }
 
     if chart_gender == ChartGender::Female {
         out.push(SutraCitation::new(
-            "SJC Female-Chart Guidance",
-            "Spouse karaka & 7th-from-Jupiter/Venus distinction",
-            ProvenanceStatus::ParamparaOral,
-            "Suppresses male-wife wording; treats Jupiter as natural spouse karaka and DK/UL as gender-neutral.",
+            "BPHS (Stri Jataka) & JUS",
+            "BPHS Ch. 80 (Stri Jataka); JUS 1.1.18, 1.4.1-3",
+            ProvenanceStatus::TextuallyConfirmed,
+            "DK/UL math is gender-invariant; suppresses male-wife wording; Jupiter is natural spouse karaka, 7th from Venus shows romantic arrival, 7th from Jupiter shows family spouse, 8th weights marital continuity.",
         ));
     }
 

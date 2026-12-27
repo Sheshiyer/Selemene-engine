@@ -25,10 +25,11 @@ pub struct DasamsaPosition {
 
 /// Calculate D10 (Dasamsa) sign, projected longitude, and 1..=10 division from a sidereal longitude.
 ///
-/// Classical BPHS rule:
+/// Classical BPHS 6.13-14 rule:
 /// - Odd signs (Aries, Gemini, Leo, Libra, Sagittarius, Aquarius) count from the same sign.
 /// - Even signs (Taurus, Cancer, Virgo, Scorpio, Capricorn, Pisces) count from the 9th from that sign.
-/// - Each sign is divided into ten 3° divisions, with `1e-12` boundary snapping matching `vedic-lineage.js`.
+/// - Computes total division across `0..120` with `1e-12` boundary snapping so upper sign
+///   boundaries (e.g., `59.9999999999999°`) snap cleanly into the next sign's division 1.
 pub fn dasamsa_sign(longitude: f64) -> VedicApiResult<DasamsaPosition> {
     if !longitude.is_finite() {
         return Err(VedicApiError::InvalidInput {
@@ -38,12 +39,16 @@ pub fn dasamsa_sign(longitude: f64) -> VedicApiResult<DasamsaPosition> {
     }
 
     let n = normalize_longitude(longitude);
-    let s = sign_index(sign_of(n));
-    let x = (n % 30.0) / 3.0;
-    let nearest = x.round();
-    let snapped = (x - nearest).abs() < DASAMSA_BOUNDARY_EPSILON;
-    let div = (if snapped { nearest } else { x }).floor() as u8;
-    let part = div.min(9);
+    let x_total = n / 3.0;
+    let nearest_total = x_total.round();
+    let snapped = (x_total - nearest_total).abs() < DASAMSA_BOUNDARY_EPSILON;
+    let abs_part: u8 = if snapped {
+        (nearest_total as i64).rem_euclid(120) as u8
+    } else {
+        (x_total.floor() as i64).rem_euclid(120) as u8
+    };
+    let s = abs_part / 10;
+    let part = abs_part % 10;
 
     // 0-indexed even `s` corresponds to 1-indexed odd signs (Aries=0, Gemini=2, ...).
     let start = if s % 2 == 0 { s } else { (s + 8) % 12 };
@@ -194,8 +199,10 @@ pub fn specialization_and_niche(chart: &LineageChart) -> VedicApiResult<Speciali
     let fifth_house_sign = sign_from_index((lag_idx + 4) % 12);
 
     let primary_lord = classical_lord(fifth_house_sign);
+    // BPHS 46.157: dual lordship applies strictly to Scorpio (Mars/Ketu) and Aquarius (Saturn/Rahu).
+    // Pisces is ruled solely by Jupiter.
     let co_lord = match fifth_house_sign {
-        ZodiacSign::Pisces | ZodiacSign::Scorpio => Some(Planet::Ketu),
+        ZodiacSign::Scorpio => Some(Planet::Ketu),
         ZodiacSign::Aquarius => Some(Planet::Rahu),
         _ => None,
     };
@@ -235,22 +242,22 @@ pub fn specialization_and_niche(chart: &LineageChart) -> VedicApiResult<Speciali
 
     let citations = vec![
         SutraCitation::new(
-            "BPHS",
-            "6.22-24",
+            "BPHS (Shodashavarga)",
+            "BPHS 6.13-14",
             ProvenanceStatus::TextuallyConfirmed,
             "Dasamsa (D10): 3° divisions starting from same sign for odd signs and 9th from sign for even signs.",
         ),
         SutraCitation::new(
-            "SJC / Visti Larsen Parampara",
-            "5th-lord H12/H3 specialization axis",
+            "BPHS & SJC / Visti Larsen Parampara",
+            "BPHS 46.157; 5th-lord H12/H3 specialization axis",
             ProvenanceStatus::ParamparaOral,
-            "5th lord in H12 indicates lineage preservation; H3 indicates original niche synthesis; dual co-lords noted when applicable.",
+            "5th lord in H12 indicates lineage preservation; H3 indicates original niche synthesis; per BPHS 46.157 only Scorpio (Mars/Ketu) and Aquarius (Saturn/Rahu) carry dual lordship (Pisces is Jupiter-only).",
         ),
         SutraCitation::new(
             "SJC / Visti Larsen Source Note",
             "12-sign D10 Jupiter niche table",
             d10_niche_status,
-            "Only Aries, Leo, Scorpio, and Capricorn carry source-note niche descriptions; remaining 8 signs stay explicitly open-unconfirmed.",
+            "Only 4 signs (Aries, Leo, Scorpio, Capricorn) carry SourceNoteOnly descriptions; remaining 8 signs (including Sagittarius) stay OpenUnconfirmed.",
         ),
     ];
 

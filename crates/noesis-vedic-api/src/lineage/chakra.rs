@@ -121,10 +121,10 @@ pub fn dig_vs_kala_overlay() -> DigKalaOverlay {
         .map(dig_vs_kala_entry)
         .collect();
     let citations = vec![SutraCitation::new(
-        "SJC / Sanjay Rath & Visti Larsen Parampara",
-        "Dig Chakra & Kala Chakra 8-spoke + Center wheels",
+        "Ashta-Dik Astro-Vastu & SJVC Kala Chakra (Ashtadala Padma)",
+        "Classical 8-dir Ashta-Dik (distinct from BPHS 3.35 4-dir Digbala); Narada Purana / Sanjay Rath Ashtadala Padma",
         ProvenanceStatus::ParamparaOral,
-        "Confirmed 8-spoke + center Dig/Kala mappings and 4 Kala Chakra opposite pairs (Sun-Venus, Mars-Saturn, Jupiter-Moon, Mercury-Rahu; Center Ketu).",
+        "Confirmed 8-spoke + center Dig/Kala mappings and 4 Kala Chakra opposite pairs (Sun<->Venus, Mars<->Saturn, Jupiter<->Moon, Mercury<->Rahu; Center Ketu).",
     )];
     DigKalaOverlay { entries, citations }
 }
@@ -143,12 +143,18 @@ pub struct SignLordLinkage {
     pub ak_dispositor_opposite_dk: bool,
     pub dk_dispositor_opposite_ak: bool,
     pub matched_pair: Option<(Planet, Planet)>,
+    /// All matched dispositor opposition pairs so dual matches are never dropped.
+    pub matched_pairs: Vec<(String, String)>,
 }
 
 /// Conjunction modifiers co-present in the AK's sign.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConjunctionModifiers {
+    /// All grahas (including center-axis Ketu) co-occupying AK's sign.
     pub bodies_with_ak: Vec<Planet>,
+    /// Eight wheel grahas (Sun-Saturn + Rahu, excluding center-axis Ketu) co-occupying AK's sign.
+    pub wheel_bodies_with_ak: Vec<Planet>,
+    /// Subset of `wheel_bodies_with_ak` opposite DK on the Kala Chakra.
     pub opposite_to_dk: Vec<Planet>,
 }
 
@@ -183,6 +189,8 @@ pub enum SynastryAsymmetry {
     MutualAnchored,
     OneSided,
     Unlinked,
+    /// One or both subjects had an unresolved karaka degree tie; synastry cannot be classified.
+    Unavailable,
 }
 
 /// Complete bidirectional AK <-> DK Kala Chakra synastry report.
@@ -233,6 +241,14 @@ fn evaluate_directional_link(
         None
     };
 
+    let mut matched_pairs = Vec::new();
+    if ak_dispositor_opposite_dk {
+        matched_pairs.push((ak_dispositor.to_string(), dk_body.to_string()));
+    }
+    if dk_dispositor_opposite_ak {
+        matched_pairs.push((dk_dispositor.to_string(), ak_body.to_string()));
+    }
+
     let bodies_with_ak: Vec<Planet> = Planet::all_grahas()
         .into_iter()
         .filter(|&b| {
@@ -244,7 +260,14 @@ fn evaluate_directional_link(
         })
         .collect();
 
-    let opposite_to_dk: Vec<Planet> = bodies_with_ak
+    // Wheel modifiers exclude Ketu (center axis with no opposite spoke).
+    let wheel_bodies_with_ak: Vec<Planet> = bodies_with_ak
+        .iter()
+        .copied()
+        .filter(|&b| b != Planet::Ketu)
+        .collect();
+
+    let opposite_to_dk: Vec<Planet> = wheel_bodies_with_ak
         .iter()
         .copied()
         .filter(|&b| kala_chakra_opposite(b) == Some(dk_body))
@@ -276,9 +299,11 @@ fn evaluate_directional_link(
             ak_dispositor_opposite_dk,
             dk_dispositor_opposite_ak,
             matched_pair,
+            matched_pairs,
         }),
         conjunction_modifiers: Some(ConjunctionModifiers {
             bodies_with_ak,
+            wheel_bodies_with_ak,
             opposite_to_dk,
         }),
         anchored,
@@ -308,18 +333,24 @@ pub fn kala_chakra_synastry(
     let a_to_b = evaluate_directional_link(subject_a_id, chart_a, ak_a, subject_b_id, dk_b);
     let b_to_a = evaluate_directional_link(subject_b_id, chart_b, ak_b, subject_a_id, dk_a);
 
-    let asymmetry = match (a_to_b.anchored, b_to_a.anchored) {
-        (true, true) => SynastryAsymmetry::MutualAnchored,
-        (true, false) | (false, true) => SynastryAsymmetry::OneSided,
-        (false, false) => SynastryAsymmetry::Unlinked,
+    let unavailable = a_to_b.status != KalaChakraLinkStatus::Available
+        || b_to_a.status != KalaChakraLinkStatus::Available;
+    let asymmetry = if unavailable {
+        SynastryAsymmetry::Unavailable
+    } else {
+        match (a_to_b.anchored, b_to_a.anchored) {
+            (true, true) => SynastryAsymmetry::MutualAnchored,
+            (true, false) | (false, true) => SynastryAsymmetry::OneSided,
+            (false, false) => SynastryAsymmetry::Unlinked,
+        }
     };
 
     let citations = vec![
         SutraCitation::new(
-            "SJC / Visti Larsen Parampara",
-            "Kala Chakra AK <-> DK synastry",
+            "Ashta-Dik Astro-Vastu & SJVC Kala Chakra (Ashtadala Padma)",
+            "Classical 8-dir Ashta-Dik (distinct from BPHS 3.35 4-dir Digbala); Narada Purana / Sanjay Rath Ashtadala Padma",
             ProvenanceStatus::ParamparaOral,
-            "Evaluates same-planet, direct Kala Chakra opposite, sign-lord opposite, and AK-conjunction opposite links across the 4 confirmed pairs.",
+            "Evaluates same-planet, direct Kala Chakra opposite, sign-lord opposite, and wheel-graha AK-conjunction opposite links across the 4 confirmed pairs (Center Ketu excluded from wheel).",
         ),
         SutraCitation::new(
             "noesis.vedic-lineage.v1",

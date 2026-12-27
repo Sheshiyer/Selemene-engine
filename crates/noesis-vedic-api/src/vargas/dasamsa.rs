@@ -9,18 +9,28 @@ const DASAMSA_BOUNDARY_EPSILON: f64 = 1e-12;
 
 /// Calculate Dasamsa sign from longitude.
 ///
-/// Classical BPHS rule:
+/// Classical BPHS 6.13-14 rule:
 /// - Odd signs (Aries, Gemini, Leo, Libra, Sagittarius, Aquarius): start from same sign.
 /// - Even signs (Taurus, Cancer, Virgo, Scorpio, Capricorn, Pisces): start from 9th from sign.
-/// - Each sign is divided into ten 3° divisions with boundary-safe normalization and `1e-12` snapping.
+/// - Computes total division across `0..120` with `1e-12` snapping so upper sign boundaries
+///   (e.g. `59.9999999999999°`) snap cleanly into the next sign's first division.
+/// - Non-finite inputs (`NaN`, `±inf`) safely fall back to `ZodiacSign::Aries`.
 pub fn calculate_dasamsa_sign(longitude: f64) -> ZodiacSign {
+    if !longitude.is_finite() {
+        return ZodiacSign::Aries;
+    }
     let rem = longitude.rem_euclid(360.0);
     let normalized = if rem >= 360.0 { 0.0 } else { rem };
-    let rashi_idx = ((normalized / 30.0).floor() as u8).min(11);
-    let x = (normalized % 30.0) / 3.0;
-    let nearest = x.round();
-    let snapped = (x - nearest).abs() < DASAMSA_BOUNDARY_EPSILON;
-    let dasamsa_in_sign = ((if snapped { nearest } else { x }).floor() as u8).min(9);
+    let x_total = normalized / 3.0;
+    let nearest_total = x_total.round();
+    let snapped = (x_total - nearest_total).abs() < DASAMSA_BOUNDARY_EPSILON;
+    let abs_part: u8 = if snapped {
+        (nearest_total as i64).rem_euclid(120) as u8
+    } else {
+        (x_total.floor() as i64).rem_euclid(120) as u8
+    };
+    let rashi_idx = abs_part / 10;
+    let dasamsa_in_sign = abs_part % 10;
 
     // 0-indexed even rashi_idx == 1-indexed odd sign (Aries=0, Gemini=2, ...).
     let starting_idx = if rashi_idx % 2 == 0 {
@@ -139,8 +149,12 @@ mod tests {
                 }
             }
         }
+        assert_eq!(calculate_dasamsa_sign(59.9999999999999_f64), ZodiacSign::Gemini);
+        assert_eq!(calculate_dasamsa_sign(359.9999999999999_f64), ZodiacSign::Aries);
         assert_eq!(calculate_dasamsa_sign(360.0), ZodiacSign::Aries);
         assert_eq!(calculate_dasamsa_sign(-1e-16), ZodiacSign::Aries);
+        assert_eq!(calculate_dasamsa_sign(f64::NAN), ZodiacSign::Aries);
+        assert_eq!(calculate_dasamsa_sign(f64::INFINITY), ZodiacSign::Aries);
     }
 
     #[test]

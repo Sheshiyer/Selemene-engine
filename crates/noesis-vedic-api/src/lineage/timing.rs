@@ -51,8 +51,8 @@ pub fn personal_akshaya_tritiya(
 
     let citations = vec![
         SutraCitation::new(
-            "SJC / Visti Larsen Parampara",
-            "Personal Akshaya Tritiya (3rd from natal Jupiter)",
+            "Visti Larsen / SJVC Oral Parampara",
+            "SJVC Acchadana Drishti (3rd from natal Jupiter)",
             ProvenanceStatus::ParamparaOral,
             "Lord of the 3rd sign from natal Jupiter acts as the Personal Akshaya Tritiya timing indicator in Mahadasha/Antardasha.",
         ),
@@ -60,7 +60,7 @@ pub fn personal_akshaya_tritiya(
             "noesis.vedic-lineage.v1",
             "Pratyantardasha activation scope",
             ProvenanceStatus::OpenUnconfirmed,
-            "Whether Pratyantardasha (PD) alone qualifies remains open-unconfirmed pending lineage confirmation.",
+            "Whether standalone Pratyantardasha (PD) qualifies remains open-unconfirmed pending lineage confirmation.",
         ),
     ];
 

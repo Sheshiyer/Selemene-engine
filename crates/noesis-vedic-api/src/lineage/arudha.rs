@@ -97,6 +97,7 @@ pub struct DualLordshipNote {
     pub co_lords: [Planet; 2],
     pub dual_lordship_applied: bool,
     pub status: String,
+    pub policy_options: Vec<String>,
 }
 
 /// Single Parashara -> Jaimini Arudha entry.
@@ -207,6 +208,11 @@ fn build_arudha_entry(chart: &LineageChart, label: ArudhaLabel) -> VedicApiResul
         co_lords: [lord, co],
         dual_lordship_applied: false,
         status: "open-pending-own-sign-and-tiebreaker-pin".to_string(),
+        policy_options: vec![
+            "SjvcDiscardInSign".to_string(),
+            "OwnSignStronger".to_string(),
+            "SingleClassicalLord".to_string(),
+        ],
     });
 
     Ok(ArudhaEntry {
@@ -228,22 +234,16 @@ pub fn arudhas_parashara_jaimini(chart: &LineageChart) -> VedicApiResult<Parasha
 
     let citations = vec![
         SutraCitation::new(
-            "BPHS",
-            "29.1-4",
+            "BPHS & Jaimini Upadesa Sutras",
+            "BPHS 29.1-5, 30.1-6; JUS 1.1.29-31, 1.4.1-3",
             ProvenanceStatus::TextuallyConfirmed,
-            "Arudha Pada calculation with classical 7-planet lords and 1st->10th / 7th->4th exceptions.",
+            "Arudha Pada calculation with classical 7-planet lords, 1st->10th / 7th->4th exceptions, and Upapada (UL = A12) evaluated after Parashara foundation.",
         ),
         SutraCitation::new(
-            "Jaimini Upadesa Sutras",
-            "1.1.29-30",
-            ProvenanceStatus::TextuallyConfirmed,
-            "Pada (Arudha) projection and Upapada (UL = A12) evaluated after Parashara house/lord foundation.",
-        ),
-        SutraCitation::new(
-            "SJC Dual-Lordship Tie-Breaker",
-            "Scorpio (Mars/Ketu) & Aquarius (Saturn/Rahu)",
+            "BPHS & Jaimini Upadesa Sutras",
+            "BPHS 46.157; JUS 2.3.5-14",
             ProvenanceStatus::OpenUnconfirmed,
-            "Dual lordship is surfaced explicitly as open-pending-own-sign-and-tiebreaker-pin and is NOT applied.",
+            "Only Scorpio (Mars/Ketu) and Aquarius (Saturn/Rahu) are dual-ruled; Step-0 own-sign policy split (SjvcDiscardInSign vs OwnSignStronger per JUS 2.3.8) remains open and dual lordship is NOT applied.",
         ),
     ];
 
@@ -269,8 +269,8 @@ pub fn cross_chart_arudha_locks(
     let lagna_b = chart_b.lagna_sign();
 
     let lock_citation = vec![SutraCitation::new(
-        "Jaimini Upadesa Sutras",
-        "1.1.29-30 / Cross-chart whole-sign house overlay",
+        "BPHS & Jaimini Upadesa Sutras",
+        "BPHS 29.1-5, 30.1-6; JUS 1.1.29-31, 1.4.1-3",
         ProvenanceStatus::ParamparaOral,
         "Maps each subject's Arudha signs (AL, A4, A7, UL) into the partner's whole-sign houses from D1 Lagna.",
     )];

@@ -32,13 +32,13 @@ impl Default for LongevitySelectorSpec {
                 "mortality_prediction".to_string(),
                 "medical_diagnosis".to_string(),
             ],
-            open_taxonomy: "Pinda/Anitya/Nitya 4-tier labels vs Jaimini Three Pairs (Alpayu/Madhyayu/Purnayu + Balarishta) remain open pending primary source verification".to_string(),
+            open_taxonomy: "Pedagogical fusion of BPHS 43.31-39 (Pindayu/Amsayu/Nisargayu), JUS 2.1.1-66 (Three Pairs + Balarishta), and Charaka Indriya Sthana / Prasna Marga (Niyata/Aniyata); never emits a tier or lifespan.".to_string(),
             citations: vec![
                 SutraCitation::new(
-                    "Jaimini Upadesa Sutras",
-                    "2.1.1-4",
-                    ProvenanceStatus::OpenUnconfirmed,
-                    "Three Pairs longevity taxonomy (Alpayu/Madhyayu/Purnayu) vs 4-tier labels remains spec-only and is never emitted.",
+                    "BPHS, JUS & Charaka Samhita / Prasna Marga",
+                    "BPHS 43.31-39; JUS 2.1.1-66; Charaka Indriya Sthana / Prasna Marga (Niyata/Aniyata)",
+                    ProvenanceStatus::ParamparaOral,
+                    "Pedagogical fusion of BPHS Ayurdaya, JUS Three Pairs, and Niyata/Aniyata karma; strictly spec-only-not-emitted with tier = None.",
                 ),
                 SutraCitation::new(
                     "noesis.vedic-lineage.v1 Policy",
