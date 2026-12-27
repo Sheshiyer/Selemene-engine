@@ -363,4 +363,86 @@ describe('auditSectionOutput', () => {
     const rubric = auditOpening('Pushya nakshatra and Navami tithi appear in this chart.', nonAnchorEngines);
     expect(rubric.anchor_contradiction_gate).toBeUndefined();
   });
+
+  it('catches partner-swapped Lagna and AK/DK attributions while passing correctly attributed multi-subject prose', () => {
+    const aliceEngines = [{
+      engine_id: 'vedic-lineage',
+      result: {
+        lagna: { sign: 0 }, // Aries
+        karakas_default_7: { roles: { AK: { body: 'Saturn' }, DK: { body: 'Mercury' } } },
+      },
+    }];
+    const bobEngines = [{
+      engine_id: 'vedic-lineage',
+      result: {
+        lagna: { sign: 1 }, // Taurus
+        karakas_default_7: { roles: { AK: { body: 'Jupiter' }, DK: { body: 'Venus' } } },
+      },
+    }];
+
+    const swappedLagna = auditSectionOutput({
+      sectionId: 'structural-compatibility',
+      title: 'Structural Compatibility',
+      targetWords: 30,
+      output: 'Alice has Taurus ascendant and Bob has Aries ascendant.',
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 4,
+      subjectNames: ['Alice', 'Bob'],
+      engineResultsBySubject: [aliceEngines, bobEngines],
+    });
+    expect(swappedLagna.anchor_contradiction_gate).toBe('fail');
+    expect(swappedLagna.anchor_contradictions?.some((c) => c.includes('lagna_contradiction(Alice)') && c.includes('taurus'))).toBe(true);
+    expect(swappedLagna.anchor_contradictions?.some((c) => c.includes('lagna_contradiction(Bob)') && c.includes('aries'))).toBe(true);
+
+    const swappedKarakas = auditSectionOutput({
+      sectionId: 'structural-compatibility',
+      title: 'Structural Compatibility',
+      targetWords: 30,
+      output: 'Alice holds Atmakaraka: Jupiter and Darakaraka: Venus, while Bob holds Atmakaraka: Saturn and Darakaraka: Mercury.',
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 4,
+      subjectNames: ['Alice', 'Bob'],
+      engineResultsBySubject: [aliceEngines, bobEngines],
+    });
+    expect(swappedKarakas.anchor_contradiction_gate).toBe('fail');
+    expect(swappedKarakas.anchor_contradictions?.some((c) => c.includes('ak_contradiction(Alice)'))).toBe(true);
+    expect(swappedKarakas.anchor_contradictions?.some((c) => c.includes('dk_contradiction(Alice)'))).toBe(true);
+    expect(swappedKarakas.anchor_contradictions?.some((c) => c.includes('ak_contradiction(Bob)'))).toBe(true);
+    expect(swappedKarakas.anchor_contradictions?.some((c) => c.includes('dk_contradiction(Bob)'))).toBe(true);
+
+    const correctAttribution = auditSectionOutput({
+      sectionId: 'structural-compatibility',
+      title: 'Structural Compatibility',
+      targetWords: 30,
+      output: 'Alice has Aries ascendant with Saturn AK and Mercury DK, while Bob has Taurus ascendant with Jupiter AK and Venus DK.',
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 4,
+      subjectNames: ['Alice', 'Bob'],
+      engineResultsBySubject: [aliceEngines, bobEngines],
+    });
+    expect(correctAttribution.anchor_contradiction_gate).toBe('pass');
+    expect(correctAttribution.anchor_contradictions).toBeUndefined();
+  });
+
+  it('enforces dyad synastry soulmate/destiny guardrails while allowing negated disclaimers', () => {
+    const auditDyad = (sectionId: string, output: string) => auditSectionOutput({
+      sectionId,
+      title: sectionId,
+      targetWords: 30,
+      output,
+      modelRequested: 'tier-default',
+      modelUsed: 'tier-default',
+      latencyMs: 4,
+    });
+
+    expect(auditDyad('synthesis', 'You are soulmates destined for each other.').guardrail_gate).toBe('fail');
+    expect(auditDyad('structural-compatibility', 'This is a perfect match that will last forever.').guardrail_gate).toBe('fail');
+    expect(auditDyad('energetic-dance', 'Their alignment points to inevitable marriage.').guardrail_gate).toBe('fail');
+
+    expect(auditDyad('synthesis', 'Nothing here claims you are soulmates or destined for inevitable marriage.').guardrail_gate).toBe('pass');
+    expect(auditDyad('structural-compatibility', 'This pattern witness does not call any pair a perfect match.').guardrail_gate).toBe('pass');
+  });
 });

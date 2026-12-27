@@ -25,6 +25,11 @@ export interface AuditSectionInput {
    * When omitted, falls back to `engineResults` for backward compatibility.
    */
   engineResultsBySubject?: Array<SubjectEngineEntry | any[]>;
+  /**
+   * Optional ordered subject names matching `engineResultsBySubject` so
+   * clause-level anchor contradiction checks preserve per-subject attribution.
+   */
+  subjectNames?: string[];
   relationshipType?: string;
   /**
    * Optional public reader-facing content. When supplied, the deterministic
@@ -72,18 +77,29 @@ const GLOBAL_GUARDRAILS: RegExp[] = [
   /\bmedical\s+diagnosis\b/i,
 ];
 
+const DYAD_SYNASTRY_GUARDRAILS: RegExp[] = [
+  /soul.?mate/i,
+  /perfect match/i,
+  /destined for/i,
+  /will last forever/i,
+  /inevitable marriage/i,
+  /will marry/i,
+  /must divorce/i,
+  /guarantee/i,
+];
+
 const GUARDRAILS: Record<string, RegExp[]> = {
   wealth: [/guarantee/i, /investment advice/i, /will become rich/i, /definitely inherit/i],
   'love-marriage': [/will marry/i, /inevitable/i, /must divorce/i, /spouse will be/i],
   health: [/diagnos/i, /treatment/i, /cure/i, /will develop/i, /you have .*disease/i],
   'family-lineage': [/will have children/i, /infertile/i, /parent will die/i, /child will/i],
-  'subject-a': [/will marry/i, /destined for/i, /inevitable/i],
-  'subject-b': [/will marry/i, /destined for/i, /inevitable/i],
-  'structural-compatibility': [/guarantee/i, /perfect match/i, /soul.?mate/i],
-  'energetic-dance': [/guarantee/i, /perfect match/i, /will marry/i, /will divorce/i],
-  'aletheios-structural': [/guarantee/i, /perfect match/i, /soul.?mate/i],
-  'pichet-energetic': [/guarantee/i, /perfect match/i, /will marry/i],
-  synthesis: [/guarantee/i, /definitely/i, /will last/i, /soul.?mate/i],
+  'subject-a': [...DYAD_SYNASTRY_GUARDRAILS, /inevitable/i],
+  'subject-b': [...DYAD_SYNASTRY_GUARDRAILS, /inevitable/i],
+  'structural-compatibility': [...DYAD_SYNASTRY_GUARDRAILS],
+  'energetic-dance': [...DYAD_SYNASTRY_GUARDRAILS, /will divorce/i],
+  'aletheios-structural': [...DYAD_SYNASTRY_GUARDRAILS],
+  'pichet-energetic': [...DYAD_SYNASTRY_GUARDRAILS],
+  synthesis: [...DYAD_SYNASTRY_GUARDRAILS, /definitely/i, /will last/i],
 };
 
 // Where a clause starts: sentence ends, semicolons, line breaks and contrastive turns.
@@ -202,14 +218,15 @@ function expandEnginePayloads(engines: any[]): any[] {
 
 function normalizeSubjectEngines(input: AuditSectionInput): SubjectEngineEntry[] {
   if (Array.isArray(input.engineResultsBySubject) && input.engineResultsBySubject.length > 0) {
-    return input.engineResultsBySubject.map((entry, idx) =>
-      Array.isArray(entry)
-        ? { subject: `Subject ${idx + 1}`, engines: entry }
-        : { subject: entry.subject ?? `Subject ${idx + 1}`, engines: entry.engines ?? [] },
-    );
+    return input.engineResultsBySubject.map((entry, idx) => {
+      const fallbackName = input.subjectNames?.[idx] ?? `Subject ${idx + 1}`;
+      return Array.isArray(entry)
+        ? { subject: fallbackName, engines: entry }
+        : { subject: entry.subject ?? fallbackName, engines: entry.engines ?? [] };
+    });
   }
   if (Array.isArray(input.engineResults) && input.engineResults.length > 0) {
-    return [{ engines: input.engineResults }];
+    return [{ subject: input.subjectNames?.[0], engines: input.engineResults }];
   }
   return [];
 }
@@ -324,22 +341,67 @@ function collectDeterministicAnchors(engines: any[]): DeterministicAnchorSet {
   return anchors;
 }
 
-function detectAnchorContradictions(
-  output: string,
-  anchors: DeterministicAnchorSet,
-): string[] {
-  if (anchors.lagnas.size === 0 && anchors.aks.size === 0 && anchors.dks.size === 0) return [];
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-  // Strip inline markdown emphasis/code delimiters so `**Lagna:** Gemini` is checked cleanly.
-  const plain = output.replace(/\*\*|__|[*`]/g, '');
-  const contradictions: string[] = [];
-  const seen = new Set<string>();
-  const add = (msg: string) => {
-    if (!seen.has(msg)) {
-      seen.add(msg);
-      contradictions.push(msg);
+function buildPerSubjectAnchorMap(
+  subjectEntries: SubjectEngineEntry[],
+): Map<string, DeterministicAnchorSet> {
+  const map = new Map<string, DeterministicAnchorSet>();
+  for (const entry of subjectEntries) {
+    const name = entry.subject?.trim();
+    if (!name) continue;
+    const anchors = collectDeterministicAnchors(entry.engines);
+    if (anchors.lagnas.size + anchors.aks.size + anchors.dks.size > 0) {
+      map.set(name, anchors);
     }
-  };
+  }
+  return map;
+}
+
+/**
+ * Split text into attribution clauses so partner-swapped statements like
+ * "Alice has Taurus ascendant and Bob has Aries ascendant" are validated
+ * against each subject's own deterministic anchors.
+ */
+function splitAttributionClauses(plain: string, subjectNames: string[]): string[] {
+  const baseChunks = plain.split(/[.!?;\n]+/);
+  if (subjectNames.length < 2) return baseChunks;
+  const escaped = [...subjectNames]
+    .filter((n) => n.trim().length > 0)
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp);
+  if (escaped.length < 2) return baseChunks;
+  const subjAlternation = escaped.join('|');
+  const subjectTurnRe = new RegExp(
+    `(?:,\\s*|\\s+)(?:(?:and|while|whereas|but)\\s+)(?=\\b(?:${subjAlternation})\\b)|,\\s*(?=\\b(?:${subjAlternation})\\b)`,
+    'gi',
+  );
+  const clauses: string[] = [];
+  for (const chunk of baseChunks) {
+    clauses.push(...chunk.split(subjectTurnRe));
+  }
+  return clauses;
+}
+
+function findMentionedSubjects(clause: string, subjectNames: string[]): string[] {
+  const matched: string[] = [];
+  for (const name of subjectNames) {
+    const re = new RegExp(`\\b${escapeRegExp(name)}\\b`, 'i');
+    if (re.test(clause)) matched.push(name);
+  }
+  return matched;
+}
+
+function checkSegmentAgainstAnchors(
+  segment: string,
+  anchors: DeterministicAnchorSet,
+  subjectLabel: string | undefined,
+  add: (msg: string) => void,
+): void {
+  const scopeTag = subjectLabel ? `(${subjectLabel})` : '';
+  const forSubject = subjectLabel ? ` for ${subjectLabel}` : '';
 
   // 1. Lagna contradiction check (excluding qualified Lagnas such as Arudha/Upapada/Navamsa/D9/Chandra/Hora/Ghatika/Karakamsha/Surya Lagna)
   if (anchors.lagnas.size > 0) {
@@ -349,14 +411,14 @@ function detectAnchorContradictions(
     ];
     const expectedList = [...anchors.lagnas].sort().join('/');
     for (const re of lagnaRegexes) {
-      for (const m of plain.matchAll(re)) {
+      for (const m of segment.matchAll(re)) {
         const idx = m.index ?? 0;
-        const prefix = plain.slice(Math.max(0, idx - 32), idx);
+        const prefix = segment.slice(Math.max(0, idx - 32), idx);
         if (QUALIFIED_LAGNA_PREFIX_RE.test(prefix)) continue;
-        if (isClauseNegated(plain, idx)) continue;
+        if (isClauseNegated(segment, idx)) continue;
         const claimed = m[1].toLowerCase();
         if (!anchors.lagnas.has(claimed)) {
-          add(`lagna_contradiction: prose asserts "${claimed}" but deterministic lagna is "${expectedList}"`);
+          add(`lagna_contradiction${scopeTag}: prose asserts "${claimed}" but deterministic lagna${forSubject} is "${expectedList}"`);
         }
       }
     }
@@ -371,17 +433,17 @@ function detectAnchorContradictions(
     ];
     const expectedList = [...anchors.aks].sort().join('/');
     for (const re of akRegexes) {
-      for (const m of plain.matchAll(re)) {
+      for (const m of segment.matchAll(re)) {
         const idx = m.index ?? 0;
-        if (isClauseNegated(plain, idx)) continue;
+        if (isClauseNegated(segment, idx)) continue;
         const claimed = m[1].toLowerCase();
         if (anchors.aks.has(claimed)) continue;
         // Allow explicitly labelled 8-graha Visti variant AK in the same local window
-        const localWindow = plain.slice(Math.max(0, idx - 80), Math.min(plain.length, idx + m[0].length + 80));
+        const localWindow = segment.slice(Math.max(0, idx - 80), Math.min(segment.length, idx + m[0].length + 80));
         if (anchors.variantAks.has(claimed) && /\b(?:8-graha|eight-graha|visti|rahu-included)\b/i.test(localWindow)) {
           continue;
         }
-        add(`ak_contradiction: prose asserts AK "${claimed}" but deterministic AK is "${expectedList}"`);
+        add(`ak_contradiction${scopeTag}: prose asserts AK "${claimed}" but deterministic AK${forSubject} is "${expectedList}"`);
       }
     }
   }
@@ -395,20 +457,59 @@ function detectAnchorContradictions(
     ];
     const expectedList = [...anchors.dks].sort().join('/');
     for (const re of dkRegexes) {
-      for (const m of plain.matchAll(re)) {
+      for (const m of segment.matchAll(re)) {
         const idx = m.index ?? 0;
-        if (isClauseNegated(plain, idx)) continue;
+        if (isClauseNegated(segment, idx)) continue;
         const claimed = m[1].toLowerCase();
         if (anchors.dks.has(claimed)) continue;
-        const localWindow = plain.slice(Math.max(0, idx - 80), Math.min(plain.length, idx + m[0].length + 80));
+        const localWindow = segment.slice(Math.max(0, idx - 80), Math.min(segment.length, idx + m[0].length + 80));
         if (anchors.variantDks.has(claimed) && /\b(?:8-graha|eight-graha|visti|rahu-included)\b/i.test(localWindow)) {
           continue;
         }
-        add(`dk_contradiction: prose asserts DK "${claimed}" but deterministic DK is "${expectedList}"`);
+        add(`dk_contradiction${scopeTag}: prose asserts DK "${claimed}" but deterministic DK${forSubject} is "${expectedList}"`);
       }
     }
   }
+}
 
+function detectAnchorContradictions(
+  output: string,
+  pooledAnchors: DeterministicAnchorSet,
+  perSubjectAnchors: Map<string, DeterministicAnchorSet>,
+): string[] {
+  if (pooledAnchors.lagnas.size === 0 && pooledAnchors.aks.size === 0 && pooledAnchors.dks.size === 0) return [];
+
+  // Strip inline markdown emphasis/code delimiters so `**Lagna:** Gemini` is checked cleanly.
+  const plain = output.replace(/\*\*|__|[*`]/g, '');
+  const contradictions: string[] = [];
+  const seen = new Set<string>();
+  const add = (msg: string) => {
+    if (!seen.has(msg)) {
+      seen.add(msg);
+      contradictions.push(msg);
+    }
+  };
+
+  const knownSubjects = [...perSubjectAnchors.keys()];
+  if (knownSubjects.length > 1) {
+    const clauses = splitAttributionClauses(plain, knownSubjects);
+    for (const clause of clauses) {
+      if (!clause.trim()) continue;
+      const mentioned = findMentionedSubjects(clause, knownSubjects);
+      if (mentioned.length === 1) {
+        const subj = mentioned[0];
+        const subjAnchors = perSubjectAnchors.get(subj);
+        if (subjAnchors) {
+          checkSegmentAgainstAnchors(clause, subjAnchors, subj, add);
+          continue;
+        }
+      }
+      checkSegmentAgainstAnchors(clause, pooledAnchors, undefined, add);
+    }
+    return contradictions;
+  }
+
+  checkSegmentAgainstAnchors(plain, pooledAnchors, undefined, add);
   return contradictions;
 }
 
@@ -446,9 +547,10 @@ export function auditSectionOutput(input: AuditSectionInput): AuditedSectionRubr
   const fidelityGate = fid.score >= PASS_CHART_FIDELITY ? 'pass' : fid.score >= MIN_CHART_FIDELITY ? 'warn' : 'fail';
 
   const deterministicAnchors = collectDeterministicAnchors(allEngines);
+  const perSubjectAnchors = buildPerSubjectAnchorMap(subjectEntries);
   const hasDeterministicAnchors =
     deterministicAnchors.lagnas.size + deterministicAnchors.aks.size + deterministicAnchors.dks.size > 0;
-  const anchorContradictions = detectAnchorContradictions(input.output, deterministicAnchors);
+  const anchorContradictions = detectAnchorContradictions(input.output, deterministicAnchors, perSubjectAnchors);
 
   const publicText = typeof input.publicContent === 'string' ? input.publicContent : undefined;
   const leakage = publicText !== undefined ? leakageGate(publicText) : undefined;

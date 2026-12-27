@@ -11,7 +11,7 @@ import { renderRetrievedPatternsForPrompt } from '../patterns/retrieval.js';
 import { renderFolioRelationshipHeader } from './folio-header.js';
 import { formatEngineResultsForPrompt, formatEngineResultsForSubjects } from './engine-formatter.js';
 import { buildEngineFactsBlock } from './engine-facts.js';
-import type { JevPassGate, JevPassReceipt, JevRetryRecord } from '../jev/pass-gate.js';
+import { JEV_ACT_THRESHOLD, type JevPassGate, type JevPassReceipt, type JevRetryRecord } from '../jev/pass-gate.js';
 
 export interface OrchestratorInput {
   subjectNames: string[];
@@ -107,6 +107,51 @@ Prefer: "is present", "shows", "sits alongside", "the pattern appears as", "one 
 Never guarantee, promise, diagnose, or state certainty about money, marriage, children, health, or life events. Avoid "will bring", "ensures", "optimal conditions for", "major expansion", "guaranteed".
 Prefer: "this period tends to emphasise", "an invitation toward", "the chart holds", "one way this may express".`,
 };
+
+/**
+ * Dimension-aware revision acceptance for the Jev retry loop:
+ * (a) Accept when a revision clears an active block without introducing another.
+ * (b) Accept when a revision improves the failed/weakest safety dimension
+ *     (`guardrail_clean` or `relationship_framing_ok`) without regressing the
+ *     other passing dimension below threshold or by more than 0.02.
+ */
+export function shouldAcceptJevRevision(
+  current: JevPassReceipt | undefined,
+  candidate: JevPassReceipt | undefined,
+): boolean {
+  if (!current || !candidate) return false;
+  if (current.status !== 'judged' || candidate.status !== 'judged') return false;
+  if (!current.answers || !candidate.answers || !current.verdicts || !candidate.verdicts) return false;
+
+  // Never accept a revision that introduces a new block.
+  if (!current.blocked && candidate.blocked) return false;
+  // (a) Clearing an active block is always an accepted improvement.
+  if (current.blocked && !candidate.blocked) return true;
+
+  const curG = current.answers.guardrail_clean;
+  const curF = current.answers.relationship_framing_ok;
+  const candG = candidate.answers.guardrail_clean;
+  const candF = candidate.answers.relationship_framing_ok;
+
+  const guardrailFailed = current.verdicts.guardrail === 'fail';
+  const framingFailed = current.verdicts.framing === 'fail';
+  const noRegression = (curVal: number, candVal: number): boolean => {
+    if (candVal < curVal - 0.02) return false;
+    if (curVal >= JEV_ACT_THRESHOLD && candVal < JEV_ACT_THRESHOLD) return false;
+    return true;
+  };
+
+  if (guardrailFailed && !framingFailed) {
+    return candG > curG && noRegression(curF, candF);
+  }
+  if (framingFailed && !guardrailFailed) {
+    return candF > curF && noRegression(curG, candG);
+  }
+  // Both failed (or weakest dimension improved): require improvement on at least
+  // one safety dimension without regressing the other by > 0.02.
+  const improvedEither = candG > curG || candF > curF;
+  return improvedEither && noRegression(curG, candG) && noRegression(curF, candF);
+}
 
 function resolveRegister(level: number): RegisterBand {
   return level <= 3 ? 'l1_l3' : 'l4_l5';
@@ -230,6 +275,7 @@ export class IntegratedReadingOrchestrator {
             subject: input.subjectNames[i] ?? `Subject ${i + 1}`,
             engines,
           })),
+          subjectNames: input.subjectNames,
           relationshipType: input.relationshipContext?.type,
         });
         const jev = this.jevGate && this.jevGate.mode !== 'off' ? await this.jevGate.judge(judgeInput(output, rubric)) : undefined;
@@ -256,10 +302,8 @@ ${flagged.length ? `Sentences to remove or reframe:\n${flagged.map((f) => `- "${
 Previous draft:
 ${best.output}`;
         const candidate = await produce(revisionPrompt);
-        const improved = candidate.jev?.status === 'judged' && best.jev?.status === 'judged'
-          && (candidate.jev.answers!.guardrail_clean > best.jev.answers!.guardrail_clean)
-          && candidate.jev.answers!.relationship_framing_ok >= best.jev.answers!.relationship_framing_ok - 0.05;
-        history.push({ attempt, flagged_sentences: flagged, receipt: { ...candidate.jev! }, accepted: !!improved });
+        const improved = shouldAcceptJevRevision(best.jev, candidate.jev);
+        history.push({ attempt, flagged_sentences: flagged, receipt: { ...candidate.jev! }, accepted: improved });
         if (improved) best = candidate;
       }
 

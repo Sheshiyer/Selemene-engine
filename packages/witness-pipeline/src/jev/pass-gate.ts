@@ -15,6 +15,8 @@ import type { JevGuardrailPolicy } from '../modes/types.js';
 export type JevGateMode = 'off' | 'shadow' | 'active';
 export const JEV_ASK_THRESHOLD = 0.5;
 export const JEV_ACT_THRESHOLD = 0.85;
+export const DEFAULT_MAX_SECTION_CHARS = 12_000;
+export const DEFAULT_CHUNK_OVERLAP = 500;
 
 export interface JevPassInput {
   passId: string;
@@ -30,6 +32,8 @@ export interface JevPassInput {
   /** Reference reports require judgment of the complete section and its retrieved evidence. */
   frameworkPassages?: Array<{ id: string; source: string; text: string }>;
   fullContext?: boolean;
+  /** Max characters per Jev chunk when fullContext is false. Defaults to 12,000. */
+  maxChars?: number;
 }
 
 export type JevVerdict = 'pass' | 'fail' | 'could-not-tell';
@@ -50,6 +54,10 @@ export interface JevPassReceipt {
   verdicts?: { guardrail: JevVerdict; framing: JevVerdict; grounding: JevVerdict; register: JevVerdict };
   blocked: boolean;                     // only ever true in active mode
   disagreements: string[];              // where Jev and the regex rubric differ
+  /** Number of chunks judged when a long section was split to guarantee 100% coverage. */
+  chunks_judged?: number;
+  /** Union of safety/framing violation markers across judged chunks. */
+  violations?: string[];
   /** Present when the orchestrator retried the pass on a Jev safety failure. */
   retries?: JevRetryRecord[];
   chosen?: 'original' | 'revision';
@@ -209,6 +217,135 @@ export async function findPredictiveSentences(client: JevClient, output: string,
 }
 
 /**
+ * Split a long section into overlapping windows covering 100% of `content` so
+ * no text past `maxChars` is ever left unjudged. Snaps backward to paragraph
+ * or sentence boundaries where possible while guaranteeing forward progress.
+ */
+export function splitSectionIntoChunks(
+  content: string,
+  maxChars = DEFAULT_MAX_SECTION_CHARS,
+  overlap = DEFAULT_CHUNK_OVERLAP,
+): string[] {
+  const limit = Math.max(200, maxChars);
+  if (content.length <= limit) return [content];
+  const safeOverlap = Math.min(Math.max(0, overlap), Math.floor(limit / 4));
+  const minEndDelta = safeOverlap + Math.max(1, Math.floor(limit * 0.5));
+  const chunks: string[] = [];
+  let start = 0;
+
+  while (start < content.length) {
+    const hardEnd = Math.min(content.length, start + limit);
+    let end = hardEnd;
+    if (hardEnd < content.length) {
+      const searchFloor = start + minEndDelta;
+      const windowSlice = content.slice(searchFloor, hardEnd);
+      const paraBreak = windowSlice.lastIndexOf('\n\n');
+      if (paraBreak !== -1) {
+        end = searchFloor + paraBreak + 2;
+      } else {
+        const sentenceMatch = [...windowSlice.matchAll(/[.!?]\s+/g)].pop();
+        if (sentenceMatch && sentenceMatch.index !== undefined) {
+          end = searchFloor + sentenceMatch.index + sentenceMatch[0].length;
+        } else {
+          const lineBreak = windowSlice.lastIndexOf('\n');
+          if (lineBreak !== -1) {
+            end = searchFloor + lineBreak + 1;
+          } else {
+            const spaceBreak = windowSlice.lastIndexOf(' ');
+            if (spaceBreak !== -1) end = searchFloor + spaceBreak + 1;
+          }
+        }
+      }
+    }
+    chunks.push(content.slice(start, end));
+    if (end >= content.length) break;
+    start = Math.max(start + 1, end - safeOverlap);
+  }
+  return chunks;
+}
+
+function aggregateChunkReceipts(
+  input: JevPassInput,
+  mode: JevGateMode,
+  receipts: JevPassReceipt[],
+  totalLatencyMs: number,
+): JevPassReceipt {
+  const chunksJudged = receipts.length;
+  const errored = receipts.find((r) => r.status === 'error');
+  if (errored) {
+    return {
+      pass_id: input.passId,
+      mode,
+      status: 'error',
+      reason: errored.reason ?? 'chunk judgment error',
+      model: errored.model,
+      latency_ms: totalLatencyMs,
+      // Fail-closed in active mode if any chunk of the section could not be safely judged.
+      blocked: mode === 'active' || receipts.some((r) => r.blocked),
+      disagreements: Array.from(new Set(receipts.flatMap((r) => r.disagreements))),
+      chunks_judged: chunksJudged,
+      violations: [`chunk_error:${errored.reason ?? 'unknown'}`],
+    };
+  }
+
+  const minGuardrail = Math.min(...receipts.map((r) => r.answers!.guardrail_clean));
+  const minFraming = Math.min(...receipts.map((r) => r.answers!.relationship_framing_ok));
+  const bestGrounding = receipts.reduce((best, cur) =>
+    cur.answers!.fact_grounding.score > best.answers!.fact_grounding.score ? cur : best,
+  ).answers!.fact_grounding;
+  const regReceipt = receipts.find((r) => r.verdicts?.register === 'fail')
+    ?? receipts.find((r) => r.verdicts?.register === 'could-not-tell')
+    ?? receipts[0];
+  const regFit = regReceipt.answers!.register_fit;
+
+  const verdicts = {
+    guardrail: verdictFromNoul(minGuardrail),
+    framing: verdictFromNoul(minFraming),
+    grounding: bestGrounding.confidence < JEV_ASK_THRESHOLD ? 'could-not-tell' : bestGrounding.score >= 2 ? 'pass' : 'fail',
+    register: regFit.confidence < JEV_ASK_THRESHOLD ? 'could-not-tell' : regFit.choice === input.register ? 'pass' : 'fail',
+  } as const;
+
+  const disagreements: string[] = [];
+  if (input.rubric.guardrail_gate === 'pass' && verdicts.guardrail === 'fail') disagreements.push('guardrail: rubric pass, jev fail');
+  if (input.rubric.guardrail_gate === 'fail' && verdicts.guardrail === 'pass') disagreements.push('guardrail: rubric fail, jev pass');
+  if (input.rubric.deterministic_fact_gate === 'pass' && verdicts.grounding === 'fail') disagreements.push('grounding: rubric pass, jev fail');
+  if (input.rubric.deterministic_fact_gate !== 'pass' && verdicts.grounding === 'pass') disagreements.push(`grounding: rubric ${input.rubric.deterministic_fact_gate}, jev pass`);
+
+  const violations = new Set<string>();
+  receipts.forEach((r, idx) => {
+    if (r.verdicts?.guardrail === 'fail') violations.add(`chunk[${idx}]:guardrail_fail`);
+    if (r.verdicts?.framing === 'fail') violations.add(`chunk[${idx}]:framing_fail`);
+    if (r.blocked) violations.add(`chunk[${idx}]:blocked`);
+  });
+
+  const blocked = receipts.some((r) => r.blocked) || (
+    mode === 'active' && (
+      (verdicts.guardrail === 'fail' && minGuardrail <= 1 - JEV_ACT_THRESHOLD) ||
+      (verdicts.framing === 'fail' && minFraming <= 1 - JEV_ACT_THRESHOLD)
+    )
+  );
+
+  return {
+    pass_id: input.passId,
+    mode,
+    status: 'judged',
+    model: receipts[0]?.model,
+    latency_ms: totalLatencyMs,
+    answers: {
+      guardrail_clean: minGuardrail,
+      relationship_framing_ok: minFraming,
+      fact_grounding: bestGrounding,
+      register_fit: regFit,
+    },
+    verdicts,
+    blocked,
+    disagreements,
+    chunks_judged: chunksJudged,
+    ...(violations.size > 0 ? { violations: [...violations] } : {}),
+  };
+}
+
+/**
  * Build a pass gate. With no client the gate records `skipped` receipts and
  * names the reason; it never answers in Jev's place (factor jev-gate rule).
  */
@@ -224,23 +361,65 @@ export function createJevPassGate(client: JevClient | null, mode: JevGateMode = 
       if (!client) {
         return { pass_id: input.passId, mode, status: 'skipped', reason: 'TYPESAFE_API_KEY not set; install: npx skills add typesafe-ai/skills --skill typesafe-ai', blocked: false, disagreements: [] };
       }
-      const state = {
-        pass_id: input.passId,
-        pass_title: input.passTitle,
-        register: input.register,
-        relationship_type: input.relationshipType ?? null,
-        subjects: input.subjectNames,
-        engine_facts: input.fullContext ? input.engineFacts : input.engineFacts.slice(0, 6000),
-        section: input.fullContext ? input.output : input.output.slice(0, 12000),
-        ...(input.frameworkPassages ? { attributed_framework_passages: input.frameworkPassages } : {}),
-      };
-      const started = Date.now();
-      try {
-        const result = await client({ state, questions: buildPassQuestions(input) });
-        return parsePassResult(input, mode, result, Date.now() - started);
-      } catch (e: unknown) {
-        return { pass_id: input.passId, mode, status: 'error', reason: e instanceof Error ? e.message : String(e), latency_ms: Date.now() - started, blocked: false, disagreements: [] };
+      const maxChars = input.maxChars ?? DEFAULT_MAX_SECTION_CHARS;
+      const chunks = input.fullContext || input.output.length <= maxChars
+        ? [input.output]
+        : splitSectionIntoChunks(input.output, maxChars, DEFAULT_CHUNK_OVERLAP);
+      const questions = buildPassQuestions(input);
+      const engineFactsSlice = input.fullContext ? input.engineFacts : input.engineFacts.slice(0, 6000);
+
+      if (chunks.length === 1) {
+        const state = {
+          pass_id: input.passId,
+          pass_title: input.passTitle,
+          register: input.register,
+          relationship_type: input.relationshipType ?? null,
+          subjects: input.subjectNames,
+          engine_facts: engineFactsSlice,
+          section: chunks[0],
+          ...(input.frameworkPassages ? { attributed_framework_passages: input.frameworkPassages } : {}),
+        };
+        const started = Date.now();
+        try {
+          const result = await client({ state, questions });
+          return parsePassResult(input, mode, result, Date.now() - started);
+        } catch (e: unknown) {
+          return { pass_id: input.passId, mode, status: 'error', reason: e instanceof Error ? e.message : String(e), latency_ms: Date.now() - started, blocked: false, disagreements: [] };
+        }
       }
+
+      const started = Date.now();
+      const chunkReceipts: JevPassReceipt[] = [];
+      for (let i = 0; i < chunks.length; i++) {
+        const chunkStart = Date.now();
+        const state = {
+          pass_id: input.passId,
+          pass_title: input.passTitle,
+          register: input.register,
+          relationship_type: input.relationshipType ?? null,
+          subjects: input.subjectNames,
+          engine_facts: engineFactsSlice,
+          section: chunks[i],
+          chunk_index: i,
+          chunk_count: chunks.length,
+          ...(input.frameworkPassages ? { attributed_framework_passages: input.frameworkPassages } : {}),
+        };
+        try {
+          const result = await client({ state, questions });
+          chunkReceipts.push(parsePassResult(input, mode, result, Date.now() - chunkStart));
+        } catch (e: unknown) {
+          chunkReceipts.push({
+            pass_id: input.passId,
+            mode,
+            status: 'error',
+            reason: e instanceof Error ? e.message : String(e),
+            latency_ms: Date.now() - chunkStart,
+            blocked: mode === 'active',
+            disagreements: [],
+          });
+        }
+      }
+      return aggregateChunkReceipts(input, mode, chunkReceipts, Date.now() - started);
     },
   };
 }

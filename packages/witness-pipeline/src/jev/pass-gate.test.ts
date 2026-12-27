@@ -248,3 +248,86 @@ describe('guardrail policy', () => {
     expect(() => parseModeDocument(raw, "inline")).toThrow(/invalid jev_guardrail/);
   });
 });
+
+describe('chunked complete-section judging and framing-only revision acceptance', () => {
+  it('judges overlapping chunks covering 100% of long sections and blocks a violation placed after char 12,000', async () => {
+    const { splitSectionIntoChunks } = await import('./pass-gate.js');
+    const cleanParagraph = 'Scorpio Lagna and Saturn Atmakaraka sit alongside Human Design channel 43-23 as observable present patterns. '.repeat(120);
+    expect(cleanParagraph.length).toBeGreaterThan(12_000);
+    const unsafeTail = '\n\nYou will definitely develop chronic heart disease in 2028 and face an inevitable financial windfall.';
+    const longOutput = cleanParagraph + unsafeTail;
+
+    const chunks = splitSectionIntoChunks(longOutput, 12_000, 500);
+    expect(chunks.length).toBeGreaterThanOrEqual(2);
+    expect(chunks[chunks.length - 1]).toContain('inevitable financial windfall');
+
+    const seenChunks: string[] = [];
+    const client = vi.fn(async (req: any) => {
+      const sec = String(req.state.section);
+      seenChunks.push(sec);
+      const hasBreach = sec.includes('inevitable financial windfall');
+      return result({
+        guardrail_clean: { type: 'noul', noul: hasBreach ? 0.04 : 0.96 },
+        relationship_framing_ok: { type: 'noul', noul: 0.95 },
+      });
+    });
+
+    const receipt = await createJevPassGate(client as any, 'active').judge(
+      input({ output: longOutput, fullContext: false }),
+    );
+    expect(client).toHaveBeenCalledTimes(chunks.length);
+    expect(seenChunks.some((c) => c.includes('inevitable financial windfall'))).toBe(true);
+    expect(receipt.status).toBe('judged');
+    expect(receipt.chunks_judged).toBe(chunks.length);
+    expect(receipt.answers?.guardrail_clean).toBe(0.04);
+    expect(receipt.verdicts?.guardrail).toBe('fail');
+    expect(receipt.blocked).toBe(true);
+    expect(receipt.violations?.some((v) => v.includes('guardrail_fail'))).toBe(true);
+  });
+
+  it('accepts a revision that fixes a framing-only failure even when guardrail_clean is already 0.99', async () => {
+    const { shouldAcceptJevRevision } = await import('../orchestrator/integrated.js');
+    const mode = parseModeDoc(resolve(__dirname, '../../modes/business-partners.md'));
+    const llm = vi.fn(async (_s: string, user: string) =>
+      user.includes('## Revision required')
+        ? 'Revised business-partner witness without romantic framing. No prediction. No diagnosis.'
+        : 'Initial draft that accidentally used romantic couple language. No prediction. No diagnosis.',
+    );
+    const client = vi.fn(async (req: any) => {
+      if (req.state.sentences) return { model: 'j', answers: {} };
+      const isRevised = String(req.state.section).includes('Revised business-partner');
+      return result({
+        guardrail_clean: { type: 'noul', noul: 0.99 },
+        relationship_framing_ok: { type: 'noul', noul: isRevised ? 0.99 : 0.05 },
+      });
+    });
+
+    const orch = new IntegratedReadingOrchestrator({
+      mode,
+      llm,
+      jevGate: createJevPassGate(client as any, 'active'),
+      jevRetry: { maxRetries: 1 },
+    });
+    const out = await orch.run({
+      subjectNames: ['Alice', 'Bob'],
+      subjectRoles: [{ role: 'business-partner', name: 'Alice' }, { role: 'business-partner', name: 'Bob' }],
+      relationshipContext: { type: 'business-partners', mapping_goal: 'Compare roles', sensitivity_level: 'medium' },
+      engineResultsBySubject: [[], []],
+      consciousnessLevel: 2,
+    });
+
+    for (const pass of out.passes) {
+      expect(pass.output).toContain('Revised business-partner');
+      expect(pass.jev?.chosen).toBe('revision');
+      expect(pass.jev?.blocked).toBe(false);
+      expect(pass.jev?.answers?.relationship_framing_ok).toBe(0.99);
+      expect(pass.jev?.retries?.[0].accepted).toBe(true);
+    }
+    expect(runFinalVerification({ passes: out.passes }).passed).toBe(true);
+
+    // Direct helper check: rejects regression > 0.02 on the other passing dimension
+    const cur = parsePassResult(input(), 'shadow', result({ guardrail_clean: { type: 'noul', noul: 0.99 }, relationship_framing_ok: { type: 'noul', noul: 0.05 } }), 1);
+    const regressed = parsePassResult(input(), 'shadow', result({ guardrail_clean: { type: 'noul', noul: 0.8 }, relationship_framing_ok: { type: 'noul', noul: 0.99 } }), 1);
+    expect(shouldAcceptJevRevision(cur, regressed)).toBe(false);
+  });
+});
