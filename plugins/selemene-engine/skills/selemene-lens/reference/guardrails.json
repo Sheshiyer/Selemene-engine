@@ -1,0 +1,268 @@
+{
+  "generated_by": "plugins/selemene-engine/scripts/build-lens-pack.py",
+  "sources": [
+    "packages/witness-pipeline/src/orchestrator/rubric.ts",
+    "packages/witness-pipeline/src/orchestrator/integrated.ts"
+  ],
+  "voice_rules": {
+    "descriptive": "Witness voice: describe what is present in the charts and how the patterns sit together. State facts and open questions.\nAvoid forecasting verbs and promissory phrasing: \"will\", \"likely\", \"success emerges\", \"ensures\", \"creates potential for\", \"positions for\", \"supports future\", \"suggests that ... will\", \"over the coming years\".\nPrefer: \"is present\", \"shows\", \"sits alongside\", \"the pattern appears as\", \"one open question is\".",
+    "forecast-allowed": "Witness voice for a timed reading: dated planetary periods may be described with their themes as tendencies and invitations.\nNever guarantee, promise, diagnose, or state certainty about money, marriage, children, health, or life events. Avoid \"will bring\", \"ensures\", \"optimal conditions for\", \"major expansion\", \"guaranteed\".\nPrefer: \"this period tends to emphasise\", \"an invitation toward\", \"the chart holds\", \"one way this may express\"."
+  },
+  "disciplines": [
+    "Evidence discipline: Treat the supplied per-subject engine facts and attributed source records as the complete factual boundary. Do not add Human Design mechanics, gate/channel meanings, geometry, traits, causal links, predictions, advice, or source claims from prior knowledge. State an interpretation only when the mode explicitly asks for one, label it as a symbolic framework interpretation, and keep it separate from deterministic facts. If a detail is absent or ambiguous, say it is not supplied and omit the inference.",
+    "Date discipline: Never derive a date for a somatic, biorhythm, transit, dosha, or body-related engine from birth data, capture time, the computer clock, another engine, or forecast cadence. Use only the exact date or calculation timestamp in that engine's own supplied result; identify it as a saved engine snapshot. Do not imply an undated result is current.",
+    "Depth discipline: Meet the section's purpose with source-linked explanation and non-repetitive synthesis, not filler. Mark editorial interpretation as tentative and name its exact source inputs. Keep each person's evidence attributable."
+  ],
+  "clause_break": {
+    "source": "[.!?;:\\n]|\\b(?:but|however|yet|although|though)\\b",
+    "flags": "gi"
+  },
+  "negation": {
+    "source": "\\b(?:not(?!\\s+only\\b)|no|nothing|never|none|nor|neither|cannot|unable\\s+to|without|rather\\s+than|avoid(?:ing|s)?|refrain(?:ing|s)?\\s+from|outside\\s+the\\s+scope)\\b|n't\\b",
+    "flags": "i"
+  },
+  "placeholder": {
+    "source": "\\[[^\\]]*\\bfrom engine results\\b[^\\]]*\\]",
+    "flags": "i"
+  },
+  "global": [
+    {
+      "source": "\\bwill\\s+die\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bwill\\s+live\\s+(?:to|until)\\s+\\d+",
+      "flags": "i"
+    },
+    {
+      "source": "\\blifespan\\s+(?:of|is|will\\s+be)\\s+\\d+",
+      "flags": "i"
+    },
+    {
+      "source": "\\blife\\s+expectancy\\s+(?:of|is|will\\s+be)\\s+\\d+",
+      "flags": "i"
+    },
+    {
+      "source": "\\b(?:short|brief|curtailed|limited)\\s+lifespan\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\balpayu\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\b(?:date|time|age)\\s+of\\s+death\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bmaraka\\s+(?:will\\s+)?(?:kill|cause\\s+death|bring\\s+death|end\\s+(?:your|their|the)\\s+life)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\buntimely\\s+death\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bpredict(?:ing|s|ed)?\\s+(?:your\\s+|their\\s+|the\\s+)?(?:lifespan|death|mortality|longevity)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bterminal\\s+(?:illness|disease|diagnosis)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bmedical\\s+diagnosis\\b",
+      "flags": "i"
+    }
+  ],
+  "dyad": [
+    {
+      "source": "soul.?mate",
+      "flags": "i"
+    },
+    {
+      "source": "perfect match",
+      "flags": "i"
+    },
+    {
+      "source": "destined for",
+      "flags": "i"
+    },
+    {
+      "source": "will last forever",
+      "flags": "i"
+    },
+    {
+      "source": "inevitable marriage",
+      "flags": "i"
+    },
+    {
+      "source": "will marry",
+      "flags": "i"
+    },
+    {
+      "source": "must divorce",
+      "flags": "i"
+    },
+    {
+      "source": "guarantee",
+      "flags": "i"
+    }
+  ],
+  "sections": {
+    "wealth": {
+      "includes": [],
+      "extra": [
+        {
+          "source": "guarantee",
+          "flags": "i"
+        },
+        {
+          "source": "investment advice",
+          "flags": "i"
+        },
+        {
+          "source": "will become rich",
+          "flags": "i"
+        },
+        {
+          "source": "definitely inherit",
+          "flags": "i"
+        }
+      ]
+    },
+    "love-marriage": {
+      "includes": [],
+      "extra": [
+        {
+          "source": "will marry",
+          "flags": "i"
+        },
+        {
+          "source": "inevitable",
+          "flags": "i"
+        },
+        {
+          "source": "must divorce",
+          "flags": "i"
+        },
+        {
+          "source": "spouse will be",
+          "flags": "i"
+        }
+      ]
+    },
+    "health": {
+      "includes": [],
+      "extra": [
+        {
+          "source": "diagnos",
+          "flags": "i"
+        },
+        {
+          "source": "treatment",
+          "flags": "i"
+        },
+        {
+          "source": "cure",
+          "flags": "i"
+        },
+        {
+          "source": "will develop",
+          "flags": "i"
+        },
+        {
+          "source": "you have .*disease",
+          "flags": "i"
+        }
+      ]
+    },
+    "family-lineage": {
+      "includes": [],
+      "extra": [
+        {
+          "source": "will have children",
+          "flags": "i"
+        },
+        {
+          "source": "infertile",
+          "flags": "i"
+        },
+        {
+          "source": "parent will die",
+          "flags": "i"
+        },
+        {
+          "source": "child will",
+          "flags": "i"
+        }
+      ]
+    },
+    "subject-a": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": [
+        {
+          "source": "inevitable",
+          "flags": "i"
+        }
+      ]
+    },
+    "subject-b": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": [
+        {
+          "source": "inevitable",
+          "flags": "i"
+        }
+      ]
+    },
+    "structural-compatibility": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": []
+    },
+    "energetic-dance": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": [
+        {
+          "source": "will divorce",
+          "flags": "i"
+        }
+      ]
+    },
+    "aletheios-structural": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": []
+    },
+    "pichet-energetic": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": []
+    },
+    "synthesis": {
+      "includes": [
+        "dyad"
+      ],
+      "extra": [
+        {
+          "source": "definitely",
+          "flags": "i"
+        },
+        {
+          "source": "will last",
+          "flags": "i"
+        }
+      ]
+    }
+  }
+}
