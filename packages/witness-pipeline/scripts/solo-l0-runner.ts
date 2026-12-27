@@ -9,6 +9,7 @@ import {
   type ReportGenerationRequest,
   type SelemeneEngineOutput,
   type NormalizedLocation,
+  type LlmMode,
 } from '../src/index.js';
 import { runFinalVerification } from '../src/orchestrator/final-verification.js';
 import { renderLocalArtifacts } from '../src/assets/render-pipeline.js';
@@ -17,6 +18,9 @@ import { createLlmCall } from './lib/multi-llm.js';
 
 const SOLO_DIR = process.argv[2];
 const LIVE_MODE = process.argv.includes('--live');
+// Without --live the prose is stub filler. Every artifact says so, and final
+// verification fails on it, so a stub run cannot be taken for a reading.
+const LLM_MODE: LlmMode = LIVE_MODE ? 'live' : 'stub';
 const MODE_PATH = resolve(process.cwd(), 'modes/integrated-kundali-l0.md');
 
 if (!SOLO_DIR) {
@@ -72,6 +76,7 @@ async function main() {
 
   const mode = parseModeDoc(MODE_PATH);
   console.log('Mode loaded:', mode.frontmatter.mode, 'passes:', mode.frontmatter.pass_plan.length);
+  console.log('LLM mode:', LLM_MODE);
 
   const llm = LIVE_MODE
     ? createLlmCall({ temperature: 0.7, timeout_ms: 180000 })
@@ -108,6 +113,7 @@ async function main() {
     outputDir: sourcePackDir,
     patternLearning,
     reportLevel: req.report_level,
+    llmMode: LLM_MODE,
   });
   console.log('Source pack created at', sourcePackDir);
   console.log('Manifest quality:', sourcePack.manifest.quality);
@@ -124,6 +130,7 @@ async function main() {
   const verification = runFinalVerification({
     passes: runResult.passes,
     pdfPath: rendered.pdfPath,
+    llmMode: LLM_MODE,
   });
   console.log('Final verification:', verification.passed ? 'PASS' : 'FAIL', verification.blockers);
 
@@ -131,6 +138,7 @@ async function main() {
   const resultArtifact = {
     solo: soloName,
     mode: mode.frontmatter.mode,
+    llm_mode: LLM_MODE,
     consciousness: 5,
     register: runResult.register,
     passes: sectionRubrics,
@@ -142,13 +150,14 @@ async function main() {
   console.log('Wrote', resultPath);
 
   const lessonsPath = join(SOLO_DIR, 'lessons.md');
-  const lessons = generateLessons(soloName, sectionRubrics, verification, sourcePack.manifest.quality, engineResults, runResult.assembled);
+  const lessons = generateLessons(soloName, sectionRubrics, verification, sourcePack.manifest.quality, engineResults, runResult.assembled, LLM_MODE);
   await fs.writeFile(lessonsPath, lessons, 'utf8');
   console.log('Wrote', lessonsPath);
 
   const summary = {
     solo: soloName,
     mode: mode.frontmatter.mode,
+    llm_mode: LLM_MODE,
     consciousness: 5,
     register: runResult.register,
     passes: runResult.passes.length,
@@ -230,6 +239,7 @@ function generateLessons(
   quality: any,
   engineResults: SelemeneEngineOutput[],
   assembled: string,
+  llmMode: LlmMode,
 ): string {
   const lines: string[] = [];
   lines.push(`# L0 Kundali Lessons — ${soloName}`);
@@ -238,6 +248,7 @@ function generateLessons(
   lines.push('');
 
   lines.push('## Run Outcome');
+  lines.push(`- LLM mode: ${llmMode}${llmMode === 'stub' ? ' (stub filler, not a reading)' : ''}`);
   lines.push(`- Final verification: ${verification.passed ? 'PASS' : 'FAIL'}`);
   if (!verification.passed) {
     lines.push(`- Blockers: ${verification.blockers.join(', ')}`);

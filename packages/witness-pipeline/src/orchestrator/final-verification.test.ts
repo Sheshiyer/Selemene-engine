@@ -45,6 +45,13 @@ describe('runFinalVerification', () => {
     expect(result.blockers).toContain('vedic-foundation:anchor_contradiction_gate');
   });
 
+  it('fails when the prose came from a stub LLM, even with every gate passing', () => {
+    expect(runFinalVerification({ passes: [passingPass], llmMode: 'live' }).passed).toBe(true);
+    const result = runFinalVerification({ passes: [passingPass], llmMode: 'stub' });
+    expect(result.passed).toBe(false);
+    expect(result.blockers).toEqual(['llm:stub']);
+  });
+
   it('fails when any section has leakage_gate fail', () => {
     const leakedPass = {
       id: 'opening',
