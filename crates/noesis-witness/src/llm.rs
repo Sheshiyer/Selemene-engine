@@ -35,6 +35,25 @@ const STREAM_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// A stream that sends nothing (not even a keep-alive) for this long is dead.
 const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// Start of the error returned for a non-2xx provider response. The status
+/// follows it, then the provider's response body.
+const HTTP_ERROR_PREFIX: &str = "LLM API error ";
+
+/// What may be stored or shown about an error from this client: the status
+/// code of an HTTP error, or one fixed phrase for everything else. The full
+/// error carries the provider's response body, which can hold anything the
+/// provider chose to send back; none of it appears here.
+pub fn failure_reason(error: &str) -> String {
+    let status = error
+        .strip_prefix(HTTP_ERROR_PREFIX)
+        .and_then(|rest| rest.get(..3))
+        .filter(|code| code.bytes().all(|b| b.is_ascii_digit()));
+    match status {
+        Some(code) => format!("provider returned HTTP {code}"),
+        None => "the model call did not complete".to_string(),
+    }
+}
+
 // Legacy tier model IDs and token budgets for the Witness Dyad.
 // Provider-specific replacements belong in complete_via: hosted providers retire
 // model IDs independently, and their namespaces must not be changed together.
@@ -379,7 +398,7 @@ impl LlmClient {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
             warn!("[witness-llm] {provider:?} error {status}: {text}");
-            return Err(format!("LLM API error {status}: {text}"));
+            return Err(format!("{HTTP_ERROR_PREFIX}{status}: {text}"));
         }
 
         if stream {

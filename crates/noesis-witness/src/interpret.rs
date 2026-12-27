@@ -70,16 +70,19 @@ pub struct WitnessDyadLlm {
     pub witness_question: String,
     /// Which engines contributed context to this reading.
     pub engines_used: Vec<String>,
-    /// Why the synthesis call failed, when it did. `synthesis` and
-    /// `witness_question` are then empty: the dyad is partial.
+    /// Why the synthesis call failed, when it did: a status code or a fixed
+    /// phrase (`llm::failure_reason`), never the provider's response body.
+    /// `synthesis` and `witness_question` are then empty: the dyad is partial.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub synthesis_error: Option<String>,
 }
 
 impl WitnessDyadLlm {
     /// True only when all three calls (Aletheios, Pichet, synthesis) answered.
-    /// A partial dyad must not be reported to the caller as LLM-powered.
-    pub fn llm_powered(&self) -> bool {
+    /// A partial dyad is two model-written pillars and nothing else. It is
+    /// neither a whole model reading nor a rule-based one, so it is not for
+    /// handing to a caller as it stands.
+    pub fn is_complete(&self) -> bool {
         self.synthesis_error.is_none()
     }
 }
@@ -411,7 +414,7 @@ fn engines_present(ctx: &WitnessContext) -> Vec<String> {
 /// Primary entry point — calls tier-appropriate LLM (NVIDIA NIM or OpenRouter) to produce a full Witness Dyad.
 /// Falls back to `None` if no API key is configured (caller should use rule-based fallback).
 /// When only the synthesis call fails the two pillars are returned with
-/// `synthesis_error` set, and `llm_powered()` is false.
+/// `synthesis_error` set, and `is_complete()` is false.
 pub async fn interpret_with_llm(ctx: &WitnessContext, tier: &str) -> Option<WitnessDyadLlm> {
     let client = LlmClient::for_tier(tier)?;
     interpret_with_client(ctx, &client).await
@@ -460,7 +463,7 @@ async fn interpret_with_client(ctx: &WitnessContext, client: &LlmClient) -> Opti
                 synthesis: String::new(),
                 witness_question: String::new(),
                 engines_used,
-                synthesis_error: Some(e),
+                synthesis_error: Some(crate::llm::failure_reason(&e)),
             });
         }
     };
@@ -776,8 +779,10 @@ mod tests {
         base_url
     }
 
+    /// The dyad is marked partial, and the reason it carries is the status
+    /// code alone: the gateway's response body stays out of it.
     #[tokio::test]
-    async fn a_failed_synthesis_is_not_reported_as_llm_powered() {
+    async fn a_failed_synthesis_leaves_a_partial_dyad_and_a_body_free_reason() {
         let base_url = gateway_whose_synthesis_fails().await;
         let client = LlmClient::omniroute(&base_url, "test-key", "test-model", "standard");
         let ctx = WitnessContext {
@@ -792,14 +797,11 @@ mod tests {
         assert_eq!(dyad.aletheios, "A pillar reading.");
         assert_eq!(dyad.pichet, "A pillar reading.");
         assert!(dyad.synthesis.is_empty() && dyad.witness_question.is_empty());
-        assert!(
-            dyad.synthesis_error
-                .as_deref()
-                .is_some_and(|e| e.contains("500")),
-            "synthesis_error was {:?}",
-            dyad.synthesis_error
+        assert_eq!(
+            dyad.synthesis_error.as_deref(),
+            Some("provider returned HTTP 500")
         );
-        assert!(!dyad.llm_powered());
+        assert!(!dyad.is_complete());
     }
 
     #[test]

@@ -13,7 +13,9 @@ use chrono::Utc;
 use noesis_auth::AuthUser;
 use noesis_core::{intake, BirthData, EngineInput};
 use noesis_data::models::witness_dyad::NewWitnessDyadExecution;
-use noesis_witness::{interpret_with_llm, LiveBiofieldScores, RelationshipMode, WitnessContext};
+use noesis_witness::{
+    interpret_with_llm, LiveBiofieldScores, RelationshipMode, WitnessContext, WitnessDyadLlm,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Instant;
@@ -67,9 +69,10 @@ pub struct WitnessInterpretResponse {
     pub witness_question: String,
     /// Which engine results contributed to this interpretation.
     pub engines_used: Vec<String>,
-    /// True when the whole dyad came from the LLM. False for the rule-based
-    /// fallback, and for a partial dyad whose synthesis call failed
-    /// (`synthesis` and `witness_question` are then empty).
+    /// True when the whole dyad was written by the LLM, false when the whole
+    /// dyad is rule-based. The two are never mixed: if the model answers for
+    /// the two voices and then fails on the synthesis, the rule-based dyad is
+    /// returned in full.
     pub llm_powered: bool,
 }
 
@@ -110,6 +113,9 @@ pub(crate) async fn interpret_core(
 /// The witness dyad, plus the engines whose results it was actually given
 /// (`engines_available`: allowed by scope and returned without error). The daily-field
 /// job uses that list to keep a witness that lacked its day context out of storage.
+/// The third value is set when the model was reached but did not finish the dyad, so
+/// the rule-based one was returned in its place: the daily job retries such a day
+/// instead of storing it.
 /// `calendar`, when given, is the local day the reading belongs to (the daily job passes
 /// its IST day). Astronomical engines keep the instant in `current_time`.
 pub(crate) async fn interpret_grounded(
@@ -118,7 +124,7 @@ pub(crate) async fn interpret_grounded(
     is_api_key: bool,
     calendar: Option<&CalendarDay>,
     req: WitnessInterpretRequest,
-) -> (WitnessInterpretResponse, Vec<String>) {
+) -> (WitnessInterpretResponse, Vec<String>, Option<String>) {
     // Engine permission scopes (API-key principals): an engine the key is not
     // entitled to is not executed and does not appear in engines_available.
     let allows = |engine_id: &str| {
@@ -303,11 +309,10 @@ pub(crate) async fn interpret_grounded(
     let tier_for_persist = user.tier.clone();
     let admin_repo = state.admin_repository.clone();
 
-    if let Some(llm_result) = interpret_with_llm(&ctx, &user.tier).await {
+    let (llm_result, model_failure) = whole_llm_dyad(interpret_with_llm(&ctx, &user.tier).await);
+
+    if let Some(llm_result) = llm_result {
         let duration_ms = start.elapsed().as_secs_f64() * 1000.0;
-        // False when the synthesis call failed: the caller and the execution
-        // log are both told the dyad is not a complete LLM reading.
-        let llm_powered = llm_result.llm_powered();
 
         // Fire-and-forget persistence
         if let (Some(uid), Some(repo)) = (user_id_for_persist, admin_repo) {
@@ -326,16 +331,13 @@ pub(crate) async fn interpret_grounded(
                 synthesis: Some(llm_result.synthesis.clone()),
                 witness_question: Some(llm_result.witness_question.clone()),
                 engines_used: llm_result.engines_used.clone(),
-                llm_powered,
+                llm_powered: true,
                 llm_provider: Some("nvidia/openrouter".into()),
                 llm_model_aletheios: None,
                 llm_model_pichet: None,
                 llm_model_synthesis: None,
                 llm_duration_ms: Some(duration_ms),
-                error_message: llm_result.synthesis_error.as_ref().map(|e| {
-                    let reason: String = e.chars().take(500).collect();
-                    format!("synthesis call failed: {reason}")
-                }),
+                error_message: None,
                 request_ip_hash: None,
             };
             tokio::spawn(async move {
@@ -350,13 +352,16 @@ pub(crate) async fn interpret_grounded(
                 synthesis: llm_result.synthesis,
                 witness_question: llm_result.witness_question,
                 engines_used: llm_result.engines_used,
-                llm_powered,
+                llm_powered: true,
             },
             engines_available,
+            None,
         );
     }
 
-    // Fallback: rule-based dyad from biofield metrics and available engine context
+    // Fallback: rule-based dyad from biofield metrics and available engine context.
+    // Also taken when the model answered for the two voices and failed on the
+    // synthesis (`model_failure`): all four fields are then rule-based.
     let (aletheios, pichet, synthesis, witness_question, engines_used) =
         rule_based_dyad(&ctx, &user.tier);
 
@@ -385,7 +390,11 @@ pub(crate) async fn interpret_grounded(
             llm_model_pichet: None,
             llm_model_synthesis: None,
             llm_duration_ms: Some(duration_ms),
-            error_message: None,
+            // The status code or a fixed phrase. The provider's response
+            // body is not stored.
+            error_message: model_failure.as_ref().map(|reason| {
+                format!("synthesis call failed ({reason}); rule-based dyad returned")
+            }),
             request_ip_hash: None,
         };
         tokio::spawn(async move {
@@ -403,7 +412,23 @@ pub(crate) async fn interpret_grounded(
             llm_powered: false,
         },
         engines_available,
+        model_failure,
     )
+}
+
+/// The model's dyad when it is whole. Otherwise nothing to serve, and the
+/// reason when the model was reached but its synthesis call failed.
+///
+/// A partial dyad is dropped on purpose. Returning its two model-written
+/// pillars beside an empty synthesis would leave no honest value for
+/// `llm_powered`: `true` claims a reading the model did not finish, and
+/// `false` calls model text rule-based.
+fn whole_llm_dyad(result: Option<WitnessDyadLlm>) -> (Option<WitnessDyadLlm>, Option<String>) {
+    match result {
+        Some(dyad) if dyad.is_complete() => (Some(dyad), None),
+        Some(dyad) => (None, dyad.synthesis_error),
+        None => (None, None),
+    }
 }
 
 /// What the dyad log records for biofield: the scores when captured, an explicit
@@ -590,4 +615,38 @@ fn map_relationship_context_to_mode(rc: &intake::RelationshipContext) -> Relatio
         }
     }
     RelationshipMode::CompositeDyad
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two model-written pillars whose synthesis call failed are not served.
+    /// The caller gets the rule-based dyad instead, and the reason is passed
+    /// on for the execution log and the daily job.
+    #[test]
+    fn a_dyad_without_its_synthesis_is_dropped_with_the_reason() {
+        let whole = WitnessDyadLlm {
+            aletheios: "model text".into(),
+            pichet: "model text".into(),
+            synthesis: "both".into(),
+            witness_question: "what is here?".into(),
+            engines_used: vec![],
+            synthesis_error: None,
+        };
+        let partial = WitnessDyadLlm {
+            synthesis: String::new(),
+            witness_question: String::new(),
+            synthesis_error: Some("provider returned HTTP 500".into()),
+            ..whole.clone()
+        };
+
+        let (served, failure) = whole_llm_dyad(Some(partial));
+        assert!(served.is_none());
+        assert_eq!(failure.as_deref(), Some("provider returned HTTP 500"));
+
+        let (served, failure) = whole_llm_dyad(Some(whole));
+        assert!(served.is_some());
+        assert!(failure.is_none());
+    }
 }
