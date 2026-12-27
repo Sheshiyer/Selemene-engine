@@ -67,7 +67,9 @@ pub struct WitnessInterpretResponse {
     pub witness_question: String,
     /// Which engine results contributed to this interpretation.
     pub engines_used: Vec<String>,
-    /// Whether an LLM was used (true) or rule-based fallback (false).
+    /// True when the whole dyad came from the LLM. False for the rule-based
+    /// fallback, and for a partial dyad whose synthesis call failed
+    /// (`synthesis` and `witness_question` are then empty).
     pub llm_powered: bool,
 }
 
@@ -303,6 +305,9 @@ pub(crate) async fn interpret_grounded(
 
     if let Some(llm_result) = interpret_with_llm(&ctx, &user.tier).await {
         let duration_ms = start.elapsed().as_secs_f64() * 1000.0;
+        // False when the synthesis call failed: the caller and the execution
+        // log are both told the dyad is not a complete LLM reading.
+        let llm_powered = llm_result.llm_powered();
 
         // Fire-and-forget persistence
         if let (Some(uid), Some(repo)) = (user_id_for_persist, admin_repo) {
@@ -321,13 +326,16 @@ pub(crate) async fn interpret_grounded(
                 synthesis: Some(llm_result.synthesis.clone()),
                 witness_question: Some(llm_result.witness_question.clone()),
                 engines_used: llm_result.engines_used.clone(),
-                llm_powered: true,
+                llm_powered,
                 llm_provider: Some("nvidia/openrouter".into()),
                 llm_model_aletheios: None,
                 llm_model_pichet: None,
                 llm_model_synthesis: None,
                 llm_duration_ms: Some(duration_ms),
-                error_message: None,
+                error_message: llm_result.synthesis_error.as_ref().map(|e| {
+                    let reason: String = e.chars().take(500).collect();
+                    format!("synthesis call failed: {reason}")
+                }),
                 request_ip_hash: None,
             };
             tokio::spawn(async move {
@@ -342,7 +350,7 @@ pub(crate) async fn interpret_grounded(
                 synthesis: llm_result.synthesis,
                 witness_question: llm_result.witness_question,
                 engines_used: llm_result.engines_used,
-                llm_powered: true,
+                llm_powered,
             },
             engines_available,
         );

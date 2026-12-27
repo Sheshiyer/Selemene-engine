@@ -70,6 +70,18 @@ pub struct WitnessDyadLlm {
     pub witness_question: String,
     /// Which engines contributed context to this reading.
     pub engines_used: Vec<String>,
+    /// Why the synthesis call failed, when it did. `synthesis` and
+    /// `witness_question` are then empty: the dyad is partial.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub synthesis_error: Option<String>,
+}
+
+impl WitnessDyadLlm {
+    /// True only when all three calls (Aletheios, Pichet, synthesis) answered.
+    /// A partial dyad must not be reported to the caller as LLM-powered.
+    pub fn llm_powered(&self) -> bool {
+        self.synthesis_error.is_none()
+    }
 }
 
 // ── System prompts ──────────────────────────────────────────────────────────
@@ -398,8 +410,14 @@ fn engines_present(ctx: &WitnessContext) -> Vec<String> {
 
 /// Primary entry point — calls tier-appropriate LLM (NVIDIA NIM or OpenRouter) to produce a full Witness Dyad.
 /// Falls back to `None` if no API key is configured (caller should use rule-based fallback).
+/// When only the synthesis call fails the two pillars are returned with
+/// `synthesis_error` set, and `llm_powered()` is false.
 pub async fn interpret_with_llm(ctx: &WitnessContext, tier: &str) -> Option<WitnessDyadLlm> {
     let client = LlmClient::for_tier(tier)?;
+    interpret_with_client(ctx, &client).await
+}
+
+async fn interpret_with_client(ctx: &WitnessContext, client: &LlmClient) -> Option<WitnessDyadLlm> {
     let user_msg = build_context_message(ctx);
     let engines_used = engines_present(ctx);
 
@@ -442,6 +460,7 @@ pub async fn interpret_with_llm(ctx: &WitnessContext, tier: &str) -> Option<Witn
                 synthesis: String::new(),
                 witness_question: String::new(),
                 engines_used,
+                synthesis_error: Some(e),
             });
         }
     };
@@ -454,6 +473,7 @@ pub async fn interpret_with_llm(ctx: &WitnessContext, tier: &str) -> Option<Witn
         synthesis,
         witness_question,
         engines_used,
+        synthesis_error: None,
     })
 }
 
@@ -695,6 +715,92 @@ pub fn engine_grounded_witness_dyad(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A chat-completions gateway on a loopback port. It answers the two
+    /// pillar calls and fails the synthesis call, which is the only one that
+    /// carries the pillar texts.
+    async fn gateway_whose_synthesis_fails() -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut request = Vec::new();
+                    let mut buf = [0u8; 8192];
+                    let body_start = loop {
+                        match socket.read(&mut buf).await {
+                            Ok(n) if n > 0 => request.extend_from_slice(&buf[..n]),
+                            _ => return,
+                        }
+                        if let Some(i) = request.windows(4).position(|w| w == b"\r\n\r\n") {
+                            break i + 4;
+                        }
+                    };
+                    let headers =
+                        String::from_utf8_lossy(&request[..body_start]).to_ascii_lowercase();
+                    let length: usize = headers
+                        .lines()
+                        .find_map(|line| line.strip_prefix("content-length:"))
+                        .and_then(|v| v.trim().parse().ok())
+                        .unwrap_or(0);
+                    while request.len() < body_start + length {
+                        match socket.read(&mut buf).await {
+                            Ok(n) if n > 0 => request.extend_from_slice(&buf[..n]),
+                            _ => break,
+                        }
+                    }
+                    let body = String::from_utf8_lossy(&request[body_start..]);
+                    let (status, payload) = if body.contains("## Aletheios perspective") {
+                        (
+                            "500 Internal Server Error",
+                            r#"{"error":"synthesis model unavailable"}"#,
+                        )
+                    } else {
+                        (
+                            "200 OK",
+                            r#"{"choices":[{"message":{"content":"A pillar reading."}}]}"#,
+                        )
+                    };
+                    let response = format!(
+                        "HTTP/1.1 {status}\r\ncontent-type: application/json\r\n\
+                         content-length: {}\r\nconnection: close\r\n\r\n{payload}",
+                        payload.len()
+                    );
+                    let _ = socket.write_all(response.as_bytes()).await;
+                    let _ = socket.shutdown().await;
+                });
+            }
+        });
+        base_url
+    }
+
+    #[tokio::test]
+    async fn a_failed_synthesis_is_not_reported_as_llm_powered() {
+        let base_url = gateway_whose_synthesis_fails().await;
+        let client = LlmClient::omniroute(&base_url, "test-key", "test-model", "standard");
+        let ctx = WitnessContext {
+            consciousness_level: 2,
+            ..Default::default()
+        };
+
+        let dyad = interpret_with_client(&ctx, &client)
+            .await
+            .expect("both pillars answered");
+
+        assert_eq!(dyad.aletheios, "A pillar reading.");
+        assert_eq!(dyad.pichet, "A pillar reading.");
+        assert!(dyad.synthesis.is_empty() && dyad.witness_question.is_empty());
+        assert!(
+            dyad.synthesis_error
+                .as_deref()
+                .is_some_and(|e| e.contains("500")),
+            "synthesis_error was {:?}",
+            dyad.synthesis_error
+        );
+        assert!(!dyad.llm_powered());
+    }
 
     #[test]
     fn engines_present_credits_biofield_only_with_a_capture() {

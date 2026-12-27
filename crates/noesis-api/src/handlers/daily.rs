@@ -891,6 +891,7 @@ mod tests {
         let unsynthesised = WitnessInterpretResponse {
             synthesis: String::new(),
             witness_question: " ".into(),
+            llm_powered: false,
             ..whole
         };
         assert_eq!(blank_witness_fields(&unsynthesised), vec!["synthesis", "witness_question"]);
