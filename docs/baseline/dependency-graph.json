@@ -110,6 +110,7 @@
         "noesis-data",
         "noesis-metrics",
         "noesis-orchestrator",
+        "noesis-vedic-api",
         "noesis-witness"
       ]
     },
