@@ -5,6 +5,10 @@
 //! lat/lng/time), so this loop does NOT gate on `has_coords` — every fixture
 //! is exercised.
 //!
+//! The fixtures hold real people's names and birth details, so they are not in
+//! the repository (git-ignored). Without a private copy at that path the smoke
+//! tests below skip; the `--ignored` report needs the copy.
+//!
 //! Run only the smoke tests (fast, run on every `cargo test`):
 //!     cargo test --package engine-numerology --test humdes_smoke_tests
 //!
@@ -69,18 +73,6 @@ fn load_input(rel: &str) -> EngineInput {
 }
 
 // --- Smoke tests (run on every `cargo test`) ----------------------------
-
-#[test]
-fn humdes_fixtures_directory_present() {
-    let root = fixtures_root();
-    assert!(
-        root.exists(),
-        "humdes fixtures missing at {} — run \
-         `python humdes_to_selemene.py` in humdes-extractor first.",
-        root.display()
-    );
-    assert!(root.join("_index.json").exists(), "_index.json missing");
-}
 
 #[test]
 fn humdes_first_3_inputs_have_name_and_date() {

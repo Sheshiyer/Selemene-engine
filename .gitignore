@@ -266,3 +266,9 @@ tsconfig.tsbuildinfo
 !.vscode/extensions.json
 !.vscode/launch.json
 !**/fixtures/**/*.zip
+
+# Reading fixtures hold real people's names and birth details.
+# Keep a private copy at this path to run the validation; never commit it.
+tests/fixtures/humdes/readings/
+tests/fixtures/humdes/_index.json
+tests/fixtures/humdes/_geocache.json
