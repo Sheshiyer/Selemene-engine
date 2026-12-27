@@ -4,6 +4,9 @@ import fs from 'node:fs';
 /** Where a run's prose came from: a real model (`live`) or filler from a stub (`stub`). */
 export type LlmMode = 'live' | 'stub';
 
+/** The blocker a stub run always carries. */
+export const STUB_BLOCKER = 'llm:stub';
+
 export interface FinalVerificationInput {
   passes: PassResult[];
   pdfPath?: string;
@@ -30,6 +33,6 @@ export function runFinalVerification(input: FinalVerificationInput): FinalVerifi
   if (input.pdfPath && !fs.existsSync(input.pdfPath)) {
     blockers.push('pdf:missing');
   }
-  if (input.llmMode === 'stub') blockers.push('llm:stub');
+  if (input.llmMode === 'stub') blockers.push(STUB_BLOCKER);
   return { passed: blockers.length === 0, blockers };
 }
