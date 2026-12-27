@@ -4,9 +4,12 @@
 //! Supports two input modes:
 //! 1. birth_data -> calculate Moon nakshatra -> generate full dasha timeline
 //! 2. moon_longitude provided in options -> derive nakshatra directly
+//!    (`options.birth_date` is required: the timeline is anchored on it)
 
 use async_trait::async_trait;
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
+use chrono::{
+    DateTime, Duration, LocalResult, NaiveDate, NaiveDateTime, NaiveTime, Offset, TimeZone, Utc,
+};
 use noesis_core::{
     BirthTime, CalculationMetadata, ConsciousnessEngine, EngineError, EngineInput, EngineOutput,
     ValidationResult,
@@ -49,29 +52,50 @@ impl VimshottariEngine {
         }
     }
 
-    /// Parse timezone offsets from either IANA shortcuts or explicit +HH:MM format.
-    fn tz_offset_from_string(tz: &str) -> f64 {
-        if tz.starts_with('+') || tz.starts_with('-') {
-            let parts: Vec<&str> = tz[1..].split(':').collect();
-            let sign: f64 = if tz.starts_with('-') { -1.0 } else { 1.0 };
-            let hours: f64 = parts.first().and_then(|s| s.parse().ok()).unwrap_or(0.0);
-            let minutes: f64 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
-            return sign * (hours + minutes / 60.0);
+    /// The UTC instant of a local wall-clock time in `timezone`: any IANA zone
+    /// name (`"Asia/Kolkata"`, `"America/New_York"`), resolved with its
+    /// daylight saving rules, or a `±HH` / `±HH:MM` UTC offset. A zone that
+    /// cannot be resolved is a validation error, never UTC.
+    fn local_to_utc(local: &NaiveDateTime, timezone: &str) -> Result<DateTime<Utc>, EngineError> {
+        let unknown = || {
+            EngineError::ValidationError(format!(
+                "unknown timezone {timezone:?}: expected an IANA zone name such as \
+                 \"Asia/Kolkata\" or a UTC offset such as \"+05:30\""
+            ))
+        };
+
+        if let Some(rest) = timezone
+            .strip_prefix('+')
+            .or_else(|| timezone.strip_prefix('-'))
+        {
+            let (hours, minutes) = rest.split_once(':').unwrap_or((rest, "00"));
+            let all_digits =
+                |s: &str| (1..=2).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+            if !all_digits(hours) || minutes.len() != 2 || !all_digits(minutes) {
+                return Err(unknown());
+            }
+            let (hours, minutes): (i32, i32) = (hours.parse().unwrap(), minutes.parse().unwrap());
+            if hours > 14 || minutes >= 60 {
+                return Err(unknown());
+            }
+            let sign = if timezone.starts_with('-') { -1 } else { 1 };
+            let offset = chrono::FixedOffset::east_opt(sign * (hours * 3600 + minutes * 60))
+                .ok_or_else(unknown)?;
+            return Ok(resolve_local(&offset, local));
         }
 
-        match tz {
-            "Asia/Kolkata" | "Asia/Calcutta" => 5.5,
-            "UTC" | "GMT" => 0.0,
-            _ => 0.0,
-        }
+        let zone: chrono_tz::Tz = timezone.parse().map_err(|_| unknown())?;
+        Ok(resolve_local(&zone, local))
     }
 
     /// Parse birth_data into a UTC DateTime, honoring the local timezone.
+    /// `timezone` is `None` only in moon_longitude mode without
+    /// `options.timezone`, where the date and time are read as UTC.
     fn parse_birth_datetime(
         date_str: &str,
         time_str: Option<&str>,
         timezone: Option<&str>,
-    ) -> Result<(chrono::DateTime<Utc>, BirthTime), EngineError> {
+    ) -> Result<(DateTime<Utc>, BirthTime), EngineError> {
         let date = NaiveDate::parse_from_str(date_str, "%Y-%m-%d").map_err(|e| {
             EngineError::CalculationError(format!("Invalid date format '{}': {}", date_str, e))
         })?;
@@ -91,11 +115,12 @@ impl VimshottariEngine {
         };
 
         let naive_local_dt = NaiveDateTime::new(date, birth_time.time);
-        let tz_offset_hours = timezone.map(Self::tz_offset_from_string).unwrap_or(0.0);
-        let offset_seconds = (tz_offset_hours * 3600.0) as i64;
-        let naive_utc_dt = naive_local_dt - chrono::Duration::seconds(offset_seconds);
+        let utc_dt = match timezone {
+            Some(tz) => Self::local_to_utc(&naive_local_dt, tz)?,
+            None => Utc.from_utc_datetime(&naive_local_dt),
+        };
 
-        Ok((Utc.from_utc_datetime(&naive_utc_dt), birth_time))
+        Ok((utc_dt, birth_time))
     }
 
     /// Extract Moon longitude from options (Mode 2: direct longitude)
@@ -219,6 +244,21 @@ impl Default for VimshottariEngine {
     }
 }
 
+/// A wall time repeated when clocks go back resolves to the earlier instant;
+/// one skipped when clocks go forward is read with the offset in force before
+/// the change. The panchanga engine resolves local times the same way.
+fn resolve_local<Z: TimeZone>(zone: &Z, local: &NaiveDateTime) -> DateTime<Utc> {
+    match zone.from_local_datetime(local) {
+        LocalResult::Single(dt) | LocalResult::Ambiguous(dt, _) => dt.with_timezone(&Utc),
+        LocalResult::None => {
+            let before = zone
+                .offset_from_utc_datetime(&(*local - Duration::days(1)))
+                .fix();
+            Utc.from_utc_datetime(&(*local - Duration::seconds(before.local_minus_utc().into())))
+        }
+    }
+}
+
 #[async_trait]
 impl ConsciousnessEngine for VimshottariEngine {
     fn engine_id(&self) -> &str {
@@ -261,12 +301,18 @@ impl ConsciousnessEngine for VimshottariEngine {
                 // Mode 2: Moon longitude provided directly
                 let longitude = Self::extract_moon_longitude(&input.options)?;
 
-                // Extract birth date from options or use a default
+                // Every period date is counted from the birth date, so it is
+                // required here: a made-up date would yield a made-up timeline.
                 let date_str = input
                     .options
                     .get("birth_date")
                     .and_then(|v| v.as_str())
-                    .unwrap_or("2000-01-01");
+                    .ok_or_else(|| {
+                        EngineError::ValidationError(
+                            "moon_longitude mode requires options.birth_date (YYYY-MM-DD)"
+                                .to_string(),
+                        )
+                    })?;
                 let time_str = input.options.get("birth_time").and_then(|v| v.as_str());
                 let timezone = input.options.get("timezone").and_then(|v| v.as_str());
 
@@ -595,6 +641,49 @@ mod tests {
             utc_dt.format("%Y-%m-%d %H:%M").to_string(),
             "1991-08-13 08:01"
         );
+    }
+
+    /// A named zone is resolved with its own rules (daylight saving included)
+    /// or rejected. It is never read as UTC.
+    #[test]
+    fn named_timezones_are_resolved_or_rejected() {
+        let utc_of = |date: &str, tz: &str| {
+            VimshottariEngine::parse_birth_datetime(date, Some("12:00"), Some(tz))
+                .map(|(utc, _)| utc.format("%Y-%m-%d %H:%M").to_string())
+        };
+        assert_eq!(
+            utc_of("2021-07-01", "America/New_York").unwrap(),
+            "2021-07-01 16:00"
+        );
+        assert_eq!(
+            utc_of("2021-01-01", "America/New_York").unwrap(),
+            "2021-01-01 17:00"
+        );
+        assert_eq!(
+            utc_of("2021-07-01", "Asia/Tokyo").unwrap(),
+            "2021-07-01 03:00"
+        );
+        for unresolvable in ["Mars/Olympus_Mons", "", "+0530"] {
+            assert!(
+                matches!(
+                    utc_of("2021-07-01", unresolvable),
+                    Err(EngineError::ValidationError(_))
+                ),
+                "{unresolvable:?} must be rejected"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn moon_longitude_mode_requires_a_birth_date() {
+        let mut input = create_test_input_with_moon_longitude(125.0);
+        input.options.remove("birth_date");
+        match VimshottariEngine::new().calculate(input).await {
+            Err(EngineError::ValidationError(msg)) => {
+                assert!(msg.contains("options.birth_date"), "message was {msg}")
+            }
+            other => panic!("expected a validation error, got {other:?}"),
+        }
     }
 
     #[tokio::test]
