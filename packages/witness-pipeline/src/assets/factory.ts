@@ -12,6 +12,7 @@ export interface SourcePackInput {
   readingMarkdown: string;
   engineResults: SelemeneEngineOutput[];
   outputDir: string;
+  language?: string;
   deterministicOnly?: boolean;
   patternLearning?: { extracted: number; upserted: number; skipped: number };
   reportLevel?: ReportLevel;
@@ -21,6 +22,7 @@ export interface SourcePack {
   outputDir: string;
   manifest: {
     person_id: string;
+    language?: string;
     created_at: string;
     reading_length: number;
     engines: string[];
@@ -74,6 +76,7 @@ export async function createSourcePack(input: SourcePackInput): Promise<SourcePa
   }
   const manifest: SourcePack['manifest'] = {
     person_id: input.personId,
+    ...(input.language ? { language: input.language } : {}),
     created_at: new Date().toISOString(),
     reading_length: input.readingMarkdown.length,
     engines: input.engineResults.map((e) => e.engine_id),

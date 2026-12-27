@@ -142,4 +142,25 @@ describe('createSourcePack', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('persists optional language in manifest when supplied', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'source-pack-lang-'));
+    try {
+      const pack = await createSourcePack({
+        personId: 'p1',
+        readingMarkdown: '# Test',
+        engineResults: [makeEngine('panchanga'), makeEngine('vimshottari'), makeEngine('human-design')],
+        outputDir: dir,
+        language: 'fr',
+        reportLevel: 'L3',
+      });
+
+      expect(pack.manifest.language).toBe('fr');
+      expect(pack.manifest.report_level).toBe('L3');
+      const written = JSON.parse(readFileSync(pack.paths.manifest, 'utf-8'));
+      expect(written.language).toBe('fr');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

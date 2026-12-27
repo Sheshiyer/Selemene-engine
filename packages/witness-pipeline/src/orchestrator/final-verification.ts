@@ -17,6 +17,10 @@ export function runFinalVerification(input: FinalVerificationInput): FinalVerifi
     const r = pass.rubric;
     if (r.placeholder_gate === 'fail') blockers.push(`${pass.id}:placeholder_gate`);
     if (r.chart_fidelity_gate === 'fail') blockers.push(`${pass.id}:chart_fidelity_gate`);
+    if (r.guardrail_gate === 'fail') blockers.push(`${pass.id}:guardrail_gate`);
+    if (r.anchor_contradiction_gate === 'fail') blockers.push(`${pass.id}:anchor_contradiction_gate`);
+    if (r.leakage_gate === 'fail') blockers.push(`${pass.id}:leakage_gate`);
+    if (pass.jev?.blocked) blockers.push(`${pass.id}:jev_blocked`);
   }
   if (input.pdfPath && !fs.existsSync(input.pdfPath)) {
     blockers.push('pdf:missing');

@@ -29,4 +29,48 @@ describe('runFinalVerification', () => {
     fs.unlinkSync(tmpPdf);
     expect(result.passed).toBe(true);
   });
+
+  it('fails when any section has anchor_contradiction_gate fail', () => {
+    const contradictedPass = {
+      id: 'vedic-foundation',
+      rubric: {
+        placeholder_gate: 'pass',
+        chart_fidelity_gate: 'pass',
+        anchor_contradiction_gate: 'fail',
+        anchor_contradictions: ['lagna_contradiction: prose asserts "gemini" but deterministic lagna is "scorpio"'],
+      },
+    } as unknown as PassResult;
+    const result = runFinalVerification({ passes: [contradictedPass] });
+    expect(result.passed).toBe(false);
+    expect(result.blockers).toContain('vedic-foundation:anchor_contradiction_gate');
+  });
+
+  it('fails when any section has leakage_gate fail', () => {
+    const leakedPass = {
+      id: 'opening',
+      rubric: {
+        placeholder_gate: 'pass',
+        chart_fidelity_gate: 'pass',
+        leakage_gate: 'fail',
+      },
+    } as unknown as PassResult;
+    const result = runFinalVerification({ passes: [leakedPass] });
+    expect(result.passed).toBe(false);
+    expect(result.blockers).toContain('opening:leakage_gate');
+  });
+
+  it('fails when any section has guardrail_gate fail even without Jev', () => {
+    const guardrailFailPass = {
+      id: 'master-timeline',
+      rubric: {
+        placeholder_gate: 'pass',
+        chart_fidelity_gate: 'pass',
+        guardrail_gate: 'fail',
+        guardrail_violations: ['\\bwill\\s+die\\b'],
+      },
+    } as unknown as PassResult;
+    const result = runFinalVerification({ passes: [guardrailFailPass] });
+    expect(result.passed).toBe(false);
+    expect(result.blockers).toContain('master-timeline:guardrail_gate');
+  });
 });

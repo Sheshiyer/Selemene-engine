@@ -15,6 +15,84 @@ export interface FetchOptions {
   fetchImpl?: typeof fetch;
 }
 
+export interface VedicLineageChartInput {
+  lagna: number;
+  positions: Record<string, number>;
+}
+
+export interface VedicLineageActivePeriods {
+  md?: { planet: string };
+  ad?: { planet: string };
+  pd?: { planet: string };
+}
+
+export interface VedicLineageSubjectInput {
+  id: string;
+  chart: VedicLineageChartInput;
+  chart_gender?: 'female' | 'male' | 'unspecified';
+  active_periods?: VedicLineageActivePeriods;
+}
+
+export type FetchVedicLineageOptions = Omit<FetchOptions, 'engines'>;
+
+/**
+ * Fetch deterministic `noesis.vedic-lineage.v1` layers for one subject or a
+ * two-subject synastry pair via `POST /api/v1/charts/vedic-lineage`.
+ * Accepts derived sidereal longitudes only (zero raw birth data).
+ */
+export async function fetchVedicLineage(
+  subjects: VedicLineageSubjectInput[],
+  opts: FetchVedicLineageOptions,
+): Promise<SelemeneEngineOutput> {
+  const url = `${opts.base_url ?? SELEMENE_BASE_URL}/api/v1/charts/vedic-lineage`;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), opts.timeout_ms ?? 30_000);
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const started = Date.now();
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': opts.api_key,
+      },
+      body: JSON.stringify({ subjects }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(t);
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      return {
+        engine_id: 'vedic-lineage',
+        _error: `HTTP ${res.status}: ${txt.slice(0, 200)}`,
+      } as SelemeneEngineOutput;
+    }
+    const data: unknown = await res.json();
+    const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+    return {
+      engine_id: 'vedic-lineage',
+      result: data,
+      witness_prompt: '',
+      consciousness_level: 3,
+      metadata: {
+        calculation_time_ms: Date.now() - started,
+        backend: typeof record.source === 'string' ? record.source : 'noesis-api',
+        precision_achieved: 'deterministic',
+        cached: false,
+        timestamp: new Date().toISOString(),
+        engine_version: typeof record.schema === 'string' ? record.schema : 'noesis.vedic-lineage.v1',
+      },
+      envelope_version: '1',
+    };
+  } catch (err: unknown) {
+    clearTimeout(t);
+    return {
+      engine_id: 'vedic-lineage',
+      _error: err instanceof Error ? err.message : String(err),
+    } as SelemeneEngineOutput;
+  }
+}
+
 async function callEngine(engineId: SelemeneEngineId, birthData: BirthData, opts: FetchOptions): Promise<SelemeneEngineOutput> {
   const url = `${opts.base_url ?? SELEMENE_BASE_URL}/api/v1/engines/${engineId}/calculate`;
   const ctrl = new AbortController();

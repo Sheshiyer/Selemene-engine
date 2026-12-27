@@ -20,3 +20,23 @@ export * from './patterns/retrieval.js';
 export * from './patterns/vector-store.js';
 export * from './patterns/cloudflare-vectorize.js';
 export * from './notebooklm/slides-prompt.js';
+export * from './jev/index.js';
+export {
+  buildEngineFactsBlock,
+  summariseEngine,
+  deriveWholeSignHouses,
+  buildEngineFieldsConsumed,
+  buildPerEngineMicroInterpretationPrompt,
+} from './orchestrator/engine-facts.js';
+export type {
+  EngineFactsInput,
+  EngineFieldsConsumed,
+  RegisterBand as EngineFactsRegisterBand,
+} from './orchestrator/engine-facts.js';
+export * from './orchestrator/engine-formatter.js';
+export * from './orchestrator/folio-header.js';
+export * from './orchestrator/guardrail-disposition.js';
+export * from './orchestrator/leakage-gate.js';
+export * from './orchestrator/rubric.js';
+export { runFinalVerification } from './orchestrator/final-verification.js';
+export type { FinalVerificationInput, FinalVerificationResult } from './orchestrator/final-verification.js';

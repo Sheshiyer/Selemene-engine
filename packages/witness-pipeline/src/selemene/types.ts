@@ -69,7 +69,8 @@ export interface CalculationMetadata {
 }
 
 export interface SelemeneEngineOutput {
-  engine_id: SelemeneEngineId;
+  /** vedic-kundali and vedic-lineage are provenance-backed local report supplements, not API routes. */
+  engine_id: SelemeneEngineId | 'vedic-kundali' | 'vedic-lineage';
   result: unknown;
   witness_prompt: string;
   consciousness_level: number;
