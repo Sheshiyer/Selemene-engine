@@ -303,4 +303,149 @@ async fn test_openapi_includes_vedic_chart_endpoint() {
         paths.contains_key("/api/v1/charts/vedic"),
         "missing chart path in openapi spec"
     );
+    assert!(
+        paths.contains_key("/api/v1/charts/vedic-lineage"),
+        "missing vedic-lineage path in openapi spec"
+    );
+}
+
+fn synthetic_lineage_subject_a() -> Value {
+    serde_json::json!({
+        "id": "subject_a",
+        "chart_gender": "male",
+        "chart": {
+            "lagna": 222.11,
+            "positions": {
+                "Sun": 116.35,
+                "Moon": 159.81,
+                "Mars": 144.19,
+                "Mercury": 130.89,
+                "Jupiter": 119.76,
+                "Venus": 130.84,
+                "Saturn": 278.51,
+                "Rahu": 264.82,
+                "Ketu": 84.82
+            }
+        }
+    })
+}
+
+fn synthetic_lineage_subject_b() -> Value {
+    serde_json::json!({
+        "id": "subject_b",
+        "chart_gender": "female",
+        "chart": {
+            "lagna": 351.18,
+            "positions": {
+                "Sun": 177.91,
+                "Moon": 96.07,
+                "Mars": 160.62,
+                "Mercury": 199.44,
+                "Jupiter": 1.41,
+                "Venus": 192.09,
+                "Saturn": 233.36,
+                "Rahu": 338.54,
+                "Ketu": 158.54
+            }
+        }
+    })
+}
+
+#[tokio::test]
+#[serial]
+async fn test_vedic_lineage_endpoint_returns_single_subject_profile() {
+    let ts_base_url = ts_health_server_uri().await;
+    let _env = EnvGuard::set(&[
+        ("TS_ENGINES_URL", ts_base_url),
+        ("JWT_SECRET", common::TEST_JWT_SECRET.to_string()),
+    ]);
+    let router = build_router().await;
+
+    let (status, body) = make_authenticated_request(
+        &router,
+        "POST",
+        "/api/v1/charts/vedic-lineage",
+        Some(serde_json::json!({ "subjects": [synthetic_lineage_subject_a()] })),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "body={body:?}");
+    assert_eq!(body["schema"], "noesis.vedic-lineage.v1");
+    assert_eq!(body["default_karaka_scheme"], "7-graha");
+    assert_eq!(body["policy"]["raw_birth_data_emitted"], false);
+    assert!(body["longevity_selector"]["tier"].is_null());
+    assert_eq!(body["profiles"].as_array().map(|a| a.len()), Some(1));
+    assert_eq!(
+        body["profiles"][0]["karakas_default_7"]["roles"]["DK"]["body"],
+        "saturn"
+    );
+    assert_eq!(
+        body["profiles"][0]["karakas_variant_visti8"]["roles"]["DK"]["body"],
+        "rahu"
+    );
+    assert_eq!(
+        body["profiles"][0]["karakas_variant_visti8"]["roles"]["PiK"]["body"],
+        "venus"
+    );
+    assert_eq!(
+        body["profiles"][0]["specialization_niche"]["d10_jupiter"]["lookup"]["status"],
+        "open-unconfirmed"
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn test_vedic_lineage_endpoint_returns_two_subject_synastry_bundle() {
+    let ts_base_url = ts_health_server_uri().await;
+    let _env = EnvGuard::set(&[
+        ("TS_ENGINES_URL", ts_base_url),
+        ("JWT_SECRET", common::TEST_JWT_SECRET.to_string()),
+    ]);
+    let router = build_router().await;
+
+    let (status, body) = make_authenticated_request(
+        &router,
+        "POST",
+        "/api/v1/charts/vedic-lineage",
+        Some(serde_json::json!({
+            "subjects": [synthetic_lineage_subject_a(), synthetic_lineage_subject_b()]
+        })),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "body={body:?}");
+    assert_eq!(body["schema"], "noesis.vedic-lineage.v1");
+    assert_eq!(body["profiles"].as_array().map(|a| a.len()), Some(2));
+    assert_eq!(
+        body["kala_chakra_synastry"]["variant_8_graha_visti"]["asymmetry"],
+        "mutual-anchored"
+    );
+    assert_eq!(
+        body["profiles"][1]["karakas_variant_visti8"]["shallow_dk"]["flagged"],
+        true
+    );
+    assert_eq!(
+        body["profiles"][1]["karakas_variant_visti8"]["gender_caveat"]["apply_male_wife_wording"],
+        false
+    );
+    assert!(body["cross_chart_arudhas"]
+        .as_array()
+        .is_some_and(|locks| locks.len() == 8));
+}
+
+#[tokio::test]
+#[serial]
+async fn test_vedic_lineage_endpoint_rejects_invalid_subject_count() {
+    let router = build_router().await;
+
+    let (status, body) = make_authenticated_request(
+        &router,
+        "POST",
+        "/api/v1/charts/vedic-lineage",
+        Some(serde_json::json!({ "subjects": [] })),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "body={body:?}");
+    assert_eq!(body["error_code"], "VALIDATION_ERROR");
 }

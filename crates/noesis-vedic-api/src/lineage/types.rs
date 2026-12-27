@@ -63,14 +63,23 @@ pub enum ChartGender {
 /// Contains only derived sidereal longitudes—never raw birth dates, times, or coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct GrahaPositions {
+    #[serde(alias = "Sun")]
     pub sun: f64,
+    #[serde(alias = "Moon")]
     pub moon: f64,
+    #[serde(alias = "Mars")]
     pub mars: f64,
+    #[serde(alias = "Mercury")]
     pub mercury: f64,
+    #[serde(alias = "Jupiter")]
     pub jupiter: f64,
+    #[serde(alias = "Venus")]
     pub venus: f64,
+    #[serde(alias = "Saturn")]
     pub saturn: f64,
+    #[serde(alias = "Rahu")]
     pub rahu: f64,
+    #[serde(alias = "Ketu")]
     pub ketu: f64,
 }
 

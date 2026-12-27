@@ -139,6 +139,41 @@ pub struct VedicLineageBundle {
     pub citations: Vec<SutraCitation>,
 }
 
+/// Derive the complete `noesis.vedic-lineage.v1` profile for a single subject.
+pub fn derive_lineage_profile(input: &LineageSubjectInput) -> VedicApiResult<LineageProfile> {
+    if input.id.trim().is_empty() {
+        return Err(VedicApiError::InvalidInput {
+            field: "subject.id".to_string(),
+            message: "Subject ID must be non-empty".to_string(),
+        });
+    }
+    build_profile(input)
+}
+
+/// Canonical classical BPHS / JUS / Parampara citations for `noesis.vedic-lineage.v1`.
+pub fn canonical_lineage_citations() -> Vec<SutraCitation> {
+    vec![
+        SutraCitation::new(
+            "BPHS & Muhurta Chintamani",
+            "BPHS 6.13-14, 29.1-5, 30.1-6, 32.1-5, 43.31-39, 46.157, Ch. 80, Ch. 92/94; Muhurta Chintamani Ch. 2",
+            ProvenanceStatus::TextuallyConfirmed,
+            "Core Dasamsa (D10), Arudha Pada exceptions, Chara Karaka ranking, dual-lordship scope, Stri Jataka female-chart adjustments, and Gandanta sandhi foundations.",
+        ),
+        SutraCitation::new(
+            "Jaimini Upadesa Sutras",
+            "JUS 1.1.10-18, 1.1.29-31, 1.4.1-3, 2.1.1-66, 2.3.5-14",
+            ProvenanceStatus::TextuallyConfirmed,
+            "Canonical Chara Karaka ordering (AK, AmK, BK, MK, PiK, PK, GK, DK), Arudha/Upapada projections, dual-lordship tie-breakers, and longevity taxonomy reference.",
+        ),
+        SutraCitation::new(
+            "SJC / Visti Larsen & Sri Vidya Parampara",
+            "Ashta-Dik / Narada Purana Ashtadala Padma; SJVC Acchadana Drishti; Mantra Shastra",
+            ProvenanceStatus::ParamparaOral,
+            "8-graha Visti karaka variant & shallow DK, Dig/Kala Chakra wheels, AK<->DK synastry, 5th-lord axis, Personal Akshaya Tritiya, and Shreem practice-only reference.",
+        ),
+    ]
+}
+
 fn build_profile(input: &LineageSubjectInput) -> VedicApiResult<LineageProfile> {
     input.chart.validate()?;
     let lagna = LagnaSummary {
@@ -210,26 +245,7 @@ pub fn derive_lineage_bundle(
         &subject_b.chart,
     )?;
 
-    let citations = vec![
-        SutraCitation::new(
-            "BPHS & Muhurta Chintamani",
-            "BPHS 6.13-14, 29.1-5, 30.1-6, 32.1-5, 43.31-39, 46.157, Ch. 80, Ch. 92/94; Muhurta Chintamani Ch. 2",
-            ProvenanceStatus::TextuallyConfirmed,
-            "Core Dasamsa (D10), Arudha Pada exceptions, Chara Karaka ranking, dual-lordship scope, Stri Jataka female-chart adjustments, and Gandanta sandhi foundations.",
-        ),
-        SutraCitation::new(
-            "Jaimini Upadesa Sutras",
-            "JUS 1.1.10-18, 1.1.29-31, 1.4.1-3, 2.1.1-66, 2.3.5-14",
-            ProvenanceStatus::TextuallyConfirmed,
-            "Canonical Chara Karaka ordering (AK, AmK, BK, MK, PiK, PK, GK, DK), Arudha/Upapada projections, dual-lordship tie-breakers, and longevity taxonomy reference.",
-        ),
-        SutraCitation::new(
-            "SJC / Visti Larsen & Sri Vidya Parampara",
-            "Ashta-Dik / Narada Purana Ashtadala Padma; SJVC Acchadana Drishti; Mantra Shastra",
-            ProvenanceStatus::ParamparaOral,
-            "8-graha Visti karaka variant & shallow DK, Dig/Kala Chakra wheels, AK<->DK synastry, 5th-lord axis, Personal Akshaya Tritiya, and Shreem practice-only reference.",
-        ),
-    ];
+    let citations = canonical_lineage_citations();
 
     Ok(VedicLineageBundle {
         schema: LINEAGE_SCHEMA_VERSION.to_string(),
