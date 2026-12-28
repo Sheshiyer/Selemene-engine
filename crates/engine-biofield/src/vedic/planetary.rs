@@ -442,7 +442,19 @@ fn natural_friendship(planet: VedicPlanet, lord: VedicPlanet) -> i8 {
 
 // ── Planet Strength ──────────────────────────────────────────────────
 
+/// What `house_strength` reads its score from
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HouseStrengthBasis {
+    /// The sign's number counted from Aries. No ascendant is computed, so there
+    /// are no houses: the sign number stands in for the house number.
+    SignFromAries,
+}
+
 /// House strength: angular (+2), succedent (+1), cadent (0)
+///
+/// Basis: [`HouseStrengthBasis::SignFromAries`]. The score is read from the
+/// sign's number counted from Aries (Aries, Cancer, Libra and Capricorn score as
+/// angular), not from a house counted from an ascendant.
 pub fn house_strength(sign: ZodiacSign) -> i8 {
     match sign.index() + 1 {
         1 | 4 | 7 | 10 => 2,
@@ -459,6 +471,8 @@ pub struct PlanetStrength {
     pub aspect_score: f64,
     pub retrograde_bonus: f64,
     pub house_strength_score: i8,
+    /// What `house_strength_score` was read from
+    pub house_strength_basis: HouseStrengthBasis,
     /// Normalized to 0.0-1.0
     pub total: f64,
 }
@@ -522,6 +536,7 @@ pub fn calculate_planet_strengths(
                 aspect_score,
                 retrograde_bonus,
                 house_strength_score: h_strength,
+                house_strength_basis: HouseStrengthBasis::SignFromAries,
                 total,
             }
         })
@@ -633,6 +648,37 @@ mod tests {
                 .any(|a| a.aspect_type == AspectType::Conjunction),
             "Should detect conjunction"
         );
+    }
+
+    /// No ascendant is computed, so there are no houses to read: the score comes
+    /// from the sign's number counted from Aries, and each result says so.
+    #[test]
+    fn test_house_strength_states_its_sign_basis() {
+        let in_sign = |planet, sign: ZodiacSign| VedicPosition {
+            planet,
+            longitude: sign.index() as f64 * 30.0,
+            latitude: 0.0,
+            speed: 1.0,
+            sign,
+            degree_in_sign: 0.0,
+            is_retrograde: false,
+        };
+        let positions = vec![
+            in_sign(VedicPlanet::Sun, ZodiacSign::Aries),
+            in_sign(VedicPlanet::Moon, ZodiacSign::Taurus),
+            in_sign(VedicPlanet::Mars, ZodiacSign::Gemini),
+        ];
+
+        let strengths = calculate_planet_strengths(&positions, &[]);
+
+        let scores: Vec<i8> = strengths.iter().map(|s| s.house_strength_score).collect();
+        assert_eq!(scores, vec![2, 1, 0]);
+        for strength in &strengths {
+            assert_eq!(
+                strength.house_strength_basis,
+                HouseStrengthBasis::SignFromAries
+            );
+        }
     }
 
     #[test]
