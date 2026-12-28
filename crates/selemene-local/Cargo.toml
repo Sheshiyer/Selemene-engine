@@ -1,0 +1,39 @@
+[package]
+name = "selemene-local"
+version.workspace = true
+edition = "2021"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Run the Selemene Rust engines on your own machine: a command line and a stdio MCP server, with no key, no server and no database"
+readme = "README.md"
+
+[[bin]]
+name = "selemene"
+path = "src/main.rs"
+
+# Engine crates and their shared core only. Nothing here may pull in
+# `noesis-api`, `noesis-auth`, `noesis-data` or `noesis-orchestrator`: those
+# bring the HTTP server, the database driver and the hosted-only engines.
+[dependencies]
+noesis-core = { path = "../noesis-core" }
+engine-panchanga = { path = "../engine-panchanga" }
+engine-numerology = { path = "../engine-numerology" }
+engine-biorhythm = { path = "../engine-biorhythm" }
+engine-human-design = { path = "../engine-human-design" }
+engine-gene-keys = { path = "../engine-gene-keys" }
+engine-vimshottari = { path = "../engine-vimshottari" }
+engine-transits = { path = "../engine-transits" }
+engine-nadabrahman = { path = "../engine-nadabrahman" }
+engine-vedic-clock = { path = "../engine-vedic-clock" }
+engine-biofield = { path = "../engine-biofield" }
+engine-financial-biosensor = { path = "../engine-financial-biosensor" }
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["rt", "macros", "io-std", "io-util"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "macros", "transport-io"] }
+
+[dev-dependencies]
+# Test-only: the registry the hosted API builds, to compare results against.
+noesis-orchestrator = { path = "../noesis-orchestrator" }
