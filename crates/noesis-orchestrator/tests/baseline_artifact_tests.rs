@@ -232,7 +232,7 @@ fn dependency_graph_matches_cargo_metadata() {
     let graph: DependencyGraph = parse_json_file(&path);
     let metadata_map = cargo_internal_dependency_map();
 
-    assert_eq!(graph.workspace_crate_count, 26);
+    assert_eq!(graph.workspace_crate_count, 25);
     assert_eq!(graph.packages.len(), metadata_map.len());
 
     let documented: BTreeMap<String, Vec<String>> = graph

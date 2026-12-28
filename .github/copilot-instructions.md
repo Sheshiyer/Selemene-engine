@@ -51,7 +51,6 @@ crates/
   noesis-metrics/         Prometheus instrumentation
   noesis-vedic-api/       FreeAstrologyAPI client (15+ Vedic endpoints)
   noesis-witness/         Witness prompt generation & consciousness calibration
-  noesis-integration/     Integration tests & cross-engine coordination
   engine-*/               Individual engine crates (12 public Rust engines, plus engine-biofield-capture)
 ```
 
@@ -76,9 +75,7 @@ Err(EngineError::CalculationError(format!("specific context: {}", detail)))
 ```bash
 cargo build                              # Dev build
 cargo test --test panchanga_tests        # Specific test suite
-cargo test --test accuracy_tests         # Accuracy validation
 cargo bench                              # Performance benchmarks
-cargo run --example standalone_panchanga_demo
 ```
 
 ### Running Locally
@@ -105,10 +102,8 @@ GET  /health/ready                          — Readiness probe
 
 ## Testing Philosophy
 - **Unit tests**: In individual crate `src/` files
-- **Integration tests**: In [crates/noesis-integration/](../crates/noesis-integration/) and `tests/`
-- **Accuracy tests**: In `tests/validation/` comparing engine outputs
+- **Integration tests**: In `tests/`
 - **Performance tests**: In `benches/`
-- **E2E tests**: In `tests/e2e/` for full API workflow testing
 
 ## External Dependencies
 - **Railway Postgres**: PostgreSQL for auth/users/API keys
@@ -128,7 +123,7 @@ GET  /health/ready                          — Readiness probe
 1. **Adding a new engine**: Create `crates/engine-{name}/`, implement `ConsciousnessEngine` trait, register in orchestrator, expose via API
 2. **Modifying cache behavior**: Update in [crates/noesis-cache/](../crates/noesis-cache/)
 3. **Adding API endpoints**: Define in [crates/noesis-api/src/](../crates/noesis-api/src/), add to API docs
-4. **Performance optimization**: Benchmark with `cargo bench`, validate accuracy with `tests/validation/`
+4. **Performance optimization**: Benchmark with `cargo bench`
 
 Always preserve the orchestrator pattern — calculations flow through `CalculationOrchestrator`, not directly from handlers to engines.
 

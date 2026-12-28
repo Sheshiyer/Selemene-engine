@@ -1,5 +1,5 @@
 {
-  "workspace_crate_count": 26,
+  "workspace_crate_count": 25,
   "packages": [
     {
       "name": "engine-biofield",
@@ -145,18 +145,6 @@
       "dependencies": [
         "noesis-auth",
         "noesis-core"
-      ]
-    },
-    {
-      "name": "noesis-integration",
-      "version": "3.3.1",
-      "dependencies": [
-        "engine-biorhythm",
-        "engine-numerology",
-        "engine-panchanga",
-        "engine-vimshottari",
-        "noesis-core",
-        "noesis-vedic-api"
       ]
     },
     {
