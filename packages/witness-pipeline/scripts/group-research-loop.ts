@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Group research loop: put the corpus's group readings through the mode
-// documents that fit them, and say plainly which readings have no fitting one.
+// Group research loop: put the corpus's group readings, and its one-person
+// hologenetic readings, through the mode documents that fit them, and say
+// plainly which readings have no fitting one.
 //
 // Usage:
 //   tsx scripts/group-research-loop.ts --corpus=<dir> --out=<dir>
@@ -29,13 +30,13 @@ import { LabelMap, optionValue, resolveLabelMapPath } from './lib/loop-env.js';
 
 const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Which mode document a kind of group reading uses, and how the relationship is described to it. */
-const KIND_PLAN: Record<string, { modeFile: string; relationship: string; role?: string } | null> = {
+/** Which mode document a kind of reading uses, and how the relationship is described to it. A one-person kind has no relationship. */
+const KIND_PLAN: Record<string, { modeFile: string; relationship?: string; role?: string } | null> = {
   compatibility: { modeFile: 'partner-synastry.md', relationship: 'custom' },
   business: { modeFile: 'business-partners.md', relationship: 'business-partners' },
   // The corpus does not say who is parent and who is child, so no family role is assigned.
   family: { modeFile: 'family-penta.md', relationship: 'family', role: 'member' },
-  hologenetic: null,
+  hologenetic: { modeFile: 'hologenetic-profile.md' },
 };
 
 interface GroupReading { id: string; kind: string; people: Array<{ label: string; reference: any }> }
@@ -182,11 +183,13 @@ function main(): void {
         role: plan.role ?? mode.frontmatter.roles[i] ?? mode.frontmatter.roles.at(-1) ?? 'member',
         name: p.label,
       })),
-      relationship_context: {
-        type: plan.relationship,
-        mapping_goal: 'Witness deterministic structural and energetic resonance between the fields.',
-        sensitivity_level: 'medium',
-      },
+      relationship_context: plan.relationship
+        ? {
+            type: plan.relationship,
+            mapping_goal: 'Witness deterministic structural and energetic resonance between the fields.',
+            sensitivity_level: 'medium',
+          }
+        : null,
       jev: 'off',
       source_pack: false,
     });
