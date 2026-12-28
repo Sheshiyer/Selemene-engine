@@ -19,7 +19,7 @@
 1. **16 Consciousness Engines** (11 Rust + 5 TypeScript)
 2. **6 Multi-Engine Workflows** (synthesis patterns)
 3. **FreeAstrologyAPI Integration** (Vedic calculations)
-4. **Production Infrastructure** (K8s, CI/CD, monitoring)
+4. **Production Infrastructure** (CI/CD, monitoring)
 
 ---
 
@@ -428,7 +428,7 @@ LOG_FORMAT=json
 | **Architecture Overview** | `.context/architecture.md` | System design |
 | **Engine Specs** | `.context/engines/*.md` | 16 engine specifications |
 | **API Reference** | `docs/api/` | Endpoint documentation |
-| **Deployment Guide** | `docs/deployment/` | K8s + Docker setup |
+| **Deployment Guide** | `docs/deployment/` | Docker setup |
 | **Troubleshooting** | `docs/troubleshooting.md` | Common issues |
 | **Wave 1 Retrospective** | `docs/WAVE_1_RETROSPECTIVE.md` | Phase 1-4 summary |
 | **FreeAstrology Integration** | `.context/reports/implementations/FREE_ASTROLOGY_API_INTEGRATION_SUMMARY.md` | API integration plan |
@@ -487,7 +487,7 @@ cargo audit
 - **Duration:** ~12 hours (parallel agents)
 - **Engines:** Tarot, I-Ching, Enneagram, Sacred Geometry, Sigil Forge
 - **Workflows:** 6 synthesis workflows
-- **Infrastructure:** Docker, K8s, CI/CD, monitoring
+- **Infrastructure:** Docker, CI/CD, monitoring
 
 ### FreeAstrologyAPI Integration ⚠️
 - **Tasks:** 92/120 (77%)

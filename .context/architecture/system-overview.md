@@ -180,5 +180,5 @@ engine-biorhythm
 1. TypeScript engines (Tarot, I-Ching, Enneagram, Sacred Geometry, Sigil Forge)
 2. Specialized Rust engines (Vedic Clock, Biofield, Face Reading)
 3. Workflow synthesis (combining multi-engine insights into coherent narratives)
-4. Production deployment configuration (Kubernetes, monitoring)
+4. Production deployment configuration (monitoring)
 5. Comprehensive end-to-end monitoring and alerting

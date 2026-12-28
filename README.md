@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="https://skillicons.dev/icons?i=rust,ts,postgres,redis,docker,kubernetes&theme=dark" alt="Tech Stack" />
+  <img src="https://skillicons.dev/icons?i=rust,ts,postgres,redis,docker&theme=dark" alt="Tech Stack" />
 </p>
 
 <br>

@@ -399,9 +399,6 @@ deploy:
 ```bash
 # Docker
 docker stats
-
-# Kubernetes
-kubectl top pods -n noesis
 ```
 
 **4. Enable memory profiling:**
@@ -424,9 +421,6 @@ export MAX_CONNECTIONS=100
 ```bash
 # Docker Compose
 docker-compose logs -f noesis-api
-
-# Kubernetes
-kubectl logs -f deployment/noesis-api -n noesis
 
 # Filter by level
 docker-compose logs noesis-api 2>&1 | grep "ERROR"
