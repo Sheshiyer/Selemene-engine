@@ -34,6 +34,8 @@ members = [
     "crates/engine-financial-biosensor",
     "crates/engine-nadabrahman",
     "crates/engine-transits",
+    # Local command line and stdio MCP server over the Rust engines
+    "crates/selemene-local",
 ]
 default-members = ["crates/noesis-api"]
 

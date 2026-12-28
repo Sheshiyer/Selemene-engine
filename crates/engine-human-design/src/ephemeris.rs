@@ -43,7 +43,7 @@ const CWD_CANDIDATES: [&str; 4] = [
 
 /// A directory is usable only if it holds Swiss Ephemeris `.se1` files;
 /// anything else would silently degrade to Moshier.
-fn has_ephemeris_files(dir: &Path) -> bool {
+pub fn has_ephemeris_files(dir: &Path) -> bool {
     std::fs::read_dir(dir)
         .map(|entries| {
             entries
