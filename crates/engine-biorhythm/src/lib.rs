@@ -71,8 +71,8 @@ pub struct CompatibilityResult {
     pub emotional: CycleCompatibility,
     pub intellectual: CycleCompatibility,
     pub intuitive: CycleCompatibility,
-    /// Equal-weighted average of the four available cycles (physical, emotional,
-    /// intellectual, intuitive).
+    /// Equal-weighted average of the three primary cycles (physical, emotional,
+    /// intellectual). The intuitive score is reported above but not averaged in.
     pub overall: f64,
 }
 
@@ -116,7 +116,8 @@ pub fn calculate_compatibility(
     let intellectual = cycle_compatibility(days_diff, INTELLECTUAL_PERIOD);
     let intuitive = cycle_compatibility(days_diff, INTUITIVE_PERIOD);
 
-    // Overall = equal-weighted average of the four available cycles.
+    // Overall = equal-weighted average of the three primary cycles; intuitive is
+    // reported on its own.
     let overall = (physical.score + emotional.score + intellectual.score) / 3.0;
 
     CompatibilityResult {
