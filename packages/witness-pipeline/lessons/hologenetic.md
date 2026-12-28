@@ -19,7 +19,9 @@ Found on 28 Dec 2026, correcting an earlier line here: the Gene Keys engine retu
 
 28 Dec 2026, third stub run, with the Venus and Pearl passes: see the run of the same date. The corpus's reference values hold the Sun and Earth gates only, so in a stub run the facts bind four spheres and list seven as not supplied.
 
-Still open: shadow, gift and siddhi for the Venus and Pearl keys. The facts carry those names for the four Sun and Earth keys only, so the draft reads the other spheres by key and line. Closing this needs the Gene Keys engine to return all 26 keys.
+28 Dec 2026, later: a separate change to the Gene Keys engine (pull request 1624) has it return a key for every Human Design activation in a new field, `all_activation_keys`. The facts block now reads that field. Where an engine result carries it, one facts line names shadow, gift and siddhi for every sphere; a result without it gives the Sun and Earth keys as before.
+
+Still open: no result with the new field has been through the loop. The corpus holds no Gene Keys engine results, and the engine change is not deployed. Until a live run has one, the Venus and Pearl passes read by key and line. The frequency pass keeps the word target that was set for four keys.
 
 For the owner to confirm: which spheres make up each sequence. The publisher's table gives a planet and a side for each sphere and does not group them; the draft follows common usage.
 
@@ -33,3 +35,4 @@ One line per change: date, mode document, what changed, which lesson above it ca
 
 - 28 Dec 2026, `hologenetic-profile.md`: first draft. Four passes: opening, the Activation Sequence, shadow, gift and siddhi of its four keys, one invitation. From the loop's finding above, not from a hand reading. Loop before: 0 of 2 run. Loop after: see the run of the same date.
 - 28 Dec 2026, `hologenetic-profile.md`: two passes added, the Venus Sequence and the Pearl Sequence, read by key and line from the new facts line; mandates changed to match. From the finding above, not from a hand reading. Loop before: 2 of 2 run, 4 passes each. Loop after: 2 of 2 run, 6 passes each.
+- 28 Dec 2026, `hologenetic-profile.md`: the rule on shadow, gift and siddhi now points at the facts line that names them for every sphere, where an engine result carries it. From the finding above, not from a hand reading. Loop before and after: not re-run; the stub run has no Gene Keys engine results, so its facts do not change.

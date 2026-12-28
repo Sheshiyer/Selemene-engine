@@ -56,8 +56,8 @@ function summariseVimshottari(r: AnyRecord): string[] {
  * Gene Keys spheres, each with the Human Design activation it is read from. Gene Key n is gate n.
  * Sphere, planet and side follow the publisher's table (genekeys.com/docs, "What planets does each
  * sphere of the Golden Path Profile correlate to?", read 28 Dec 2026): its "Natal" is the personality
- * side here, its "Pre-Natal / Design" the design side. The gene-keys engine returns the Sun and Earth
- * keys only, so the other seven spheres can be bound only from these activations.
+ * side here, its "Pre-Natal / Design" the design side. The gene-keys engine's `active_keys` holds the
+ * Sun and Earth keys only, so key and line for every sphere are bound from these activations.
  */
 const GENE_KEYS_SPHERES: ReadonlyArray<readonly [sphere: string, side: 'personality' | 'design', planet: string]> = [
   ["Life's Work/Brand", 'personality', 'sun'],
@@ -85,6 +85,33 @@ export function geneKeysSphereFacts(personality: AnyRecord, design: AnyRecord): 
   if (!bound.length) return [];
   const out = [`Gene Keys spheres (sphere key.line [activation it is read from]) ${bound.join(', ')}`];
   if (missing.length) out.push(`Gene Keys spheres not supplied (do not infer) ${missing.join(', ')}`);
+  return out;
+}
+
+/**
+ * Shadow, gift and siddhi for each sphere, read from the gene-keys engine's `all_activation_keys`:
+ * one entry per Human Design activation, its `source` written as side and planet ("DesignMoon").
+ * A result from before the engine returned that field gives no facts here. A sphere whose entry
+ * or names are missing is listed as not supplied.
+ */
+function geneKeysSphereFrequencyFacts(allActivationKeys: unknown): string[] {
+  if (!Array.isArray(allActivationKeys)) return [];
+  const bySource = new Map<string, AnyRecord>();
+  for (const raw of allActivationKeys) {
+    const entry = asRecord(raw);
+    if (typeof entry.source === 'string') bySource.set(entry.source.toLowerCase(), entry);
+  }
+  const named: string[] = [];
+  const missing: string[] = [];
+  for (const [sphere, side, planet] of GENE_KEYS_SPHERES) {
+    const entry = bySource.get(`${side}${planet}`) ?? {};
+    const triad = [entry.shadow, entry.gift, entry.siddhi];
+    if (Number.isInteger(entry.key_number) && triad.every((name) => typeof name === 'string' && name)) named.push(`${sphere} ${entry.key_number}: ${triad.join(' → ')}`);
+    else missing.push(sphere);
+  }
+  if (!named.length) return [];
+  const out = [`Gene Keys sphere frequencies (sphere key: shadow → gift → siddhi) ${named.join(', ')}`];
+  if (missing.length) out.push(`Gene Keys sphere frequencies not supplied (do not infer) ${missing.join(', ')}`);
   return out;
 }
 
@@ -133,6 +160,7 @@ function summariseGeneKeys(r: AnyRecord): string[] {
     const triad = [key.shadow, key.gift, key.siddhi].filter(Boolean).join(' → ');
     if (id && triad) out.push(`Key ${id}: ${triad}`);
   }
+  out.push(...geneKeysSphereFrequencyFacts(r.all_activation_keys));
   return out;
 }
 

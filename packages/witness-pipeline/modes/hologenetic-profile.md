@@ -46,7 +46,7 @@ bridge_mandates:
   - "A Gene Key carries the number of its Human Design gate. The facts line 'Gene Keys spheres' gives each sphere's key and line with the activation it is read from; take every sphere from that line"
   - "The gene-keys activation_sequence pairs are the engine's raw grouping of two keys; never present a pair as one sphere"
   - "A sphere the facts list as not supplied is not read: say so once, plainly, and do not describe it"
-  - "Name a key's shadow, gift and siddhi only where the facts list them; today that is the Sun and Earth keys. For any other key give the key and line and leave its three names out"
+  - "Name a key's shadow, gift and siddhi only where the facts list them: on the line 'Gene Keys sphere frequencies' where the engine supplies it, otherwise on the 'Key' lines, which cover the Sun and Earth keys. For any other key give the key and line and leave its three names out"
   - "Shadow, gift and siddhi are three frequencies of one key, not stages passed or failed; never grade or rank the subject"
   - "Strictly non-predictive: no promise of awakening, outcome or timing"
 svg_topology: dyad-arc
@@ -138,7 +138,7 @@ Engine facts:
 
 Target ~{{target_words}} words. Pass: {{pass_id}}.
 
-For each key whose shadow, gift and siddhi the facts list, give the three exactly as the facts name them. Today those are the four Sun and Earth keys. For every other key read above, say once that its frequencies are not in the facts; do not supply them from memory.
+For each key whose shadow, gift and siddhi the facts list, give the three exactly as the facts name them. Where the facts carry the line "Gene Keys sphere frequencies", that is every sphere it names; otherwise it is the four Sun and Earth keys on the "Key" lines. For every other key read above, say once that its frequencies are not in the facts; do not supply them from memory.
 
 Describe how the shadow shows in ordinary life and what the gift looks like when it is lived, both as present patterns. Name the siddhi; do not promise it.
 
@@ -172,3 +172,7 @@ When register l1_l3 keep the language simple and descriptive. l4_l5 may add one 
 ### 2026-12-28 — Venus and Pearl spheres bound from the Human Design activations
 **Question:** Where do the Venus and Pearl spheres come from when the gene-keys engine returns four keys?
 **Adopted:** From the Human Design engine's 26 activations, bound by the publisher's table of sphere, planet and side. The facts give key and line for each sphere; shadow, gift and siddhi stay limited to the keys the gene-keys engine returns. Which spheres make up each sequence follows common usage and is for the owner to confirm.
+
+### 2026-12-28 — Sphere frequencies read from the engine's full key list
+**Question:** Where do shadow, gift and siddhi for the Venus and Pearl spheres come from?
+**Adopted:** From the gene-keys engine's all_activation_keys, one entry per Human Design activation, once the engine returns that field. The facts then carry one line naming the three for every sphere. With an older engine result the line is absent and only the Sun and Earth keys are named. The frequency pass keeps the word target set for four keys; that target is for the owner to revisit.
