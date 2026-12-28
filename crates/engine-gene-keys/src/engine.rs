@@ -169,49 +169,110 @@ impl GeneKeysEngine {
         })
     }
 
+    /// Read one activation from the actual public HD result shape.
+    /// A missing or invalid gate or line fails rather than receiving a placeholder.
+    fn read_hd_activation(
+        result: &Value,
+        block_name: &str,
+        planet: &str,
+        source: ActivationSource,
+    ) -> Result<GeneKeyActivation, EngineError> {
+        let activation = result
+            .get(block_name)
+            .and_then(Value::as_object)
+            .and_then(|block| block.get(planet))
+            .ok_or_else(|| {
+                EngineError::CalculationError(format!(
+                    "HD output missing {block_name}.{planet} activation"
+                ))
+            })?;
+        let read_integer = |field: &str, maximum: u64| {
+            activation.get(field).and_then(Value::as_u64)
+                .filter(|value| (1..=maximum).contains(value))
+                .map(|value| value as u8)
+                .ok_or_else(|| EngineError::CalculationError(format!(
+                    "Missing or invalid {field} in {block_name}.{planet} (must be integer 1-{maximum})"
+                )))
+        };
+        let gate = read_integer("gate", 64)?;
+        let line = read_integer("line", 6)?;
+        Ok(GeneKeyActivation {
+            key_number: gate,
+            line,
+            source,
+            gene_key_data: get_gene_key(gate).cloned(),
+        })
+    }
+
+    /// One key for each of the 26 Human Design activations: Personality, then Design,
+    /// each in the HD engine's planet order. Gene Key n is gate n.
+    /// As strict as the four core activations: a missing or invalid one fails.
+    fn all_activation_keys_from_hd_result(
+        result: &Value,
+    ) -> Result<Vec<GeneKeyActivation>, EngineError> {
+        use engine_human_design::Planet;
+        const PLANETS: [Planet; 13] = [
+            Planet::Sun,
+            Planet::Earth,
+            Planet::Moon,
+            Planet::NorthNode,
+            Planet::SouthNode,
+            Planet::Mercury,
+            Planet::Venus,
+            Planet::Mars,
+            Planet::Jupiter,
+            Planet::Saturn,
+            Planet::Uranus,
+            Planet::Neptune,
+            Planet::Pluto,
+        ];
+        let mut keys = Vec::with_capacity(26);
+        for (block_name, is_design) in [
+            ("personality_activations", false),
+            ("design_activations", true),
+        ] {
+            for planet in PLANETS {
+                // The key the HD engine writes: the planet's Debug name in lower case.
+                let planet_key = format!("{planet:?}").to_lowercase();
+                keys.push(Self::read_hd_activation(
+                    result,
+                    block_name,
+                    &planet_key,
+                    ActivationSource::from_planet(planet, is_design),
+                )?);
+            }
+        }
+        Ok(keys)
+    }
+
     /// Preserve both values from the actual public HD result shape.
     /// Missing/invalid birth lines fail rather than receiving a placeholder.
     fn create_chart_from_hd_result(result: &Value) -> Result<GeneKeysChart, EngineError> {
-        let read_activation = |block_name: &str, planet: &str, source: ActivationSource| {
-            let activation = result
-                .get(block_name)
-                .and_then(Value::as_object)
-                .and_then(|block| block.get(planet))
-                .ok_or_else(|| {
-                    EngineError::CalculationError(format!(
-                        "HD output missing {block_name}.{planet} activation"
-                    ))
-                })?;
-            let read_integer = |field: &str, maximum: u64| {
-                activation.get(field).and_then(Value::as_u64)
-                    .filter(|value| (1..=maximum).contains(value))
-                    .map(|value| value as u8)
-                    .ok_or_else(|| EngineError::CalculationError(format!(
-                        "Missing or invalid {field} in {block_name}.{planet} (must be integer 1-{maximum})"
-                    )))
-            };
-            let gate = read_integer("gate", 64)?;
-            let line = read_integer("line", 6)?;
-            Ok::<_, EngineError>(GeneKeyActivation {
-                key_number: gate,
-                line,
-                source,
-                gene_key_data: get_gene_key(gate).cloned(),
-            })
-        };
         let active_keys = vec![
-            read_activation(
+            Self::read_hd_activation(
+                result,
                 "personality_activations",
                 "sun",
                 ActivationSource::PersonalitySun,
             )?,
-            read_activation(
+            Self::read_hd_activation(
+                result,
                 "personality_activations",
                 "earth",
                 ActivationSource::PersonalityEarth,
             )?,
-            read_activation("design_activations", "sun", ActivationSource::DesignSun)?,
-            read_activation("design_activations", "earth", ActivationSource::DesignEarth)?,
+            Self::read_hd_activation(
+                result,
+                "design_activations",
+                "sun",
+                ActivationSource::DesignSun,
+            )?,
+            Self::read_hd_activation(
+                result,
+                "design_activations",
+                "earth",
+                ActivationSource::DesignEarth,
+            )?,
         ];
         let activation_sequence = ActivationSequence::from_activations(
             active_keys[0].key_number,
@@ -231,36 +292,20 @@ impl GeneKeysEngine {
     /// derives `suggested_frequency` from it. Passing `None` there silently
     /// nulls that field for every active key, which is what this payload did
     /// until the level was wired through.
-    fn serialize_chart(chart: &GeneKeysChart, consciousness_level: u8) -> Value {
-        // Verified short labels are separate from unavailable author meanings.
-        let enriched_keys: Vec<Value> = chart
-            .active_keys
+    ///
+    /// `all_activation_keys` is every key the input supplies: 26 from a Human
+    /// Design result, the same four as `active_keys` from gate-only input.
+    /// `active_keys`, the frequency assessments and the witness prompt stay on
+    /// the four Sun and Earth keys.
+    fn serialize_chart(
+        chart: &GeneKeysChart,
+        all_activation_keys: &[GeneKeyActivation],
+        consciousness_level: u8,
+    ) -> Value {
+        let enriched_keys: Vec<Value> = chart.active_keys.iter().map(Self::serialize_key).collect();
+        let all_keys: Vec<Value> = all_activation_keys
             .iter()
-            .map(|ak| {
-                let mut key_data = json!({
-                    "key_number": ak.key_number,
-                    "line": (1..=6).contains(&ak.line).then_some(ak.line),
-                    "source": format!("{:?}", ak.source),
-                    "meaning_source_quality": if ak.gene_key_data.is_some() {
-                        "verified_public_labels_only"
-                    } else {
-                        "unavailable"
-                    },
-                });
-
-                if let Some(gk) = &ak.gene_key_data {
-                    key_data["name"] = json!(gk.name);
-                    key_data["shadow"] = json!(gk.shadow);
-                    key_data["gift"] = json!(gk.gift);
-                    key_data["siddhi"] = json!(gk.siddhi);
-                    key_data["programming_partner"] = json!(gk.programming_partner);
-                    key_data["source_provenance"] = json!(get_gene_key_provenance(ak.key_number));
-                    key_data["name_status"] = json!("numeric_identifier_not_author_chapter_title");
-                    key_data["full_meanings_status"] = json!("unavailable");
-                }
-
-                key_data
-            })
+            .map(Self::serialize_key)
             .collect();
 
         // Calculate frequency assessments
@@ -295,6 +340,7 @@ impl GeneKeysEngine {
                 "unavailable_gate_only_input"
             },
             "active_keys": enriched_keys,
+            "all_activation_keys": all_keys,
             "meaning_source_quality": meaning_source_quality(),
             "frequency_assessments": frequency_assessments,
             "frequency_assessment_context": {
@@ -303,6 +349,33 @@ impl GeneKeysEngine {
                 "note": "Suggested frequency is a configured reflection lens, not a measured user consciousness or frequency. Public labels are verified; author meanings are unavailable."
             },
         })
+    }
+
+    /// Serialize one key. Verified short labels are separate from unavailable author meanings.
+    fn serialize_key(ak: &GeneKeyActivation) -> Value {
+        let mut key_data = json!({
+            "key_number": ak.key_number,
+            "line": (1..=6).contains(&ak.line).then_some(ak.line),
+            "source": format!("{:?}", ak.source),
+            "meaning_source_quality": if ak.gene_key_data.is_some() {
+                "verified_public_labels_only"
+            } else {
+                "unavailable"
+            },
+        });
+
+        if let Some(gk) = &ak.gene_key_data {
+            key_data["name"] = json!(gk.name);
+            key_data["shadow"] = json!(gk.shadow);
+            key_data["gift"] = json!(gk.gift);
+            key_data["siddhi"] = json!(gk.siddhi);
+            key_data["programming_partner"] = json!(gk.programming_partner);
+            key_data["source_provenance"] = json!(get_gene_key_provenance(ak.key_number));
+            key_data["name_status"] = json!("numeric_identifier_not_author_chapter_title");
+            key_data["full_meanings_status"] = json!("unavailable");
+        }
+
+        key_data
     }
 }
 
@@ -329,7 +402,7 @@ impl ConsciousnessEngine for GeneKeysEngine {
     async fn calculate(&self, input: EngineInput) -> Result<EngineOutput, EngineError> {
         let start = Instant::now();
 
-        let (chart, fallback_used) = if input.birth_data.is_some() {
+        let (chart, all_activation_keys, fallback_used) = if input.birth_data.is_some() {
             // Mode 1: Calculate from birth_data (requires HD engine)
             let hd_engine = self.hd_engine.as_ref().ok_or_else(|| {
                 EngineError::CalculationError(
@@ -341,13 +414,17 @@ impl ConsciousnessEngine for GeneKeysEngine {
             let hd_output = hd_engine.calculate(input.clone()).await?;
             (
                 Self::create_chart_from_hd_result(&hd_output.result)?,
+                Self::all_activation_keys_from_hd_result(&hd_output.result)?,
                 // Inherit the HD chart's Moshier fallback.
                 hd_output.metadata.fallback_used,
             )
         } else if input.options.contains_key("hd_gates") {
             // Mode 2: Extract gates from options (no ephemeris involved)
             let (ps, pe, ds, de) = Self::extract_hd_gates_from_options(&input.options)?;
-            (Self::create_chart_from_gates(ps, pe, ds, de)?, false)
+            let chart = Self::create_chart_from_gates(ps, pe, ds, de)?;
+            // Gate-only input supplies four keys, so those four are all there is.
+            let all_activation_keys = chart.active_keys.clone();
+            (chart, all_activation_keys, false)
         } else {
             return Err(EngineError::ValidationError(
                 "Gene Keys requires either birth_data or hd_gates in options".to_string(),
@@ -376,7 +453,7 @@ impl ConsciousnessEngine for GeneKeysEngine {
 
         Ok(EngineOutput {
             engine_id: self.engine_id.clone(),
-            result: Self::serialize_chart(&chart, consciousness_level),
+            result: Self::serialize_chart(&chart, &all_activation_keys, consciousness_level),
             witness_prompt,
             consciousness_level,
             metadata: CalculationMetadata {
@@ -459,7 +536,7 @@ impl ConsciousnessEngine for GeneKeysEngine {
         let coordinate_key = if let Some(birth_data) = &input.birth_data {
             // Mode 1: birth_data cache key
             format!(
-                "gk:v2:birth:{}:{}:{}:{:.4}:{:.4}",
+                "gk:v3:birth:{}:{}:{}:{:.4}:{:.4}",
                 birth_data.date,
                 birth_data.time.as_ref().unwrap_or(&"00:00".to_string()),
                 birth_data.timezone,
@@ -469,7 +546,7 @@ impl ConsciousnessEngine for GeneKeysEngine {
         } else if input.options.contains_key("hd_gates") {
             // Mode 2: hd_gates cache key
             if let Ok((ps, pe, ds, de)) = Self::extract_hd_gates_from_options(&input.options) {
-                format!("gk:v2:gates:{}:{}:{}:{}", ps, pe, ds, de)
+                format!("gk:v3:gates:{}:{}:{}:{}", ps, pe, ds, de)
             } else {
                 format!("gk:invalid:{}", Utc::now().timestamp())
             }
@@ -567,6 +644,13 @@ mod tests {
         assert_eq!(output.engine_id, "gene-keys");
         assert!(!output.witness_prompt.is_empty());
         assert_eq!(output.consciousness_level, 3); // Default
+
+        // Gate-only input supplies four keys, so the full list is those four.
+        assert_eq!(output.result["active_keys"].as_array().unwrap().len(), 4);
+        assert_eq!(
+            output.result["all_activation_keys"],
+            output.result["active_keys"]
+        );
     }
 
     /// Regression: `suggested_frequency` was null for every active key because
@@ -617,7 +701,7 @@ mod tests {
         let input = create_test_input_with_gates();
 
         let key = engine.cache_key(&input);
-        assert!(key.starts_with("gk:v2:gates:"));
+        assert!(key.starts_with("gk:v3:gates:"));
         assert!(key.contains("17:18:45:26"));
         assert!(key.ends_with(":labels:2026-10-08.1"));
     }
@@ -804,7 +888,7 @@ mod tests {
     fn test_hd_fixture_preserves_four_lines_and_canonical_sources() {
         let chart =
             GeneKeysEngine::create_chart_from_hd_result(&distinct_line_hd_fixture()).unwrap();
-        let output = GeneKeysEngine::serialize_chart(&chart, 3);
+        let output = GeneKeysEngine::serialize_chart(&chart, &chart.active_keys, 3);
         for (sphere, index, gate, line, source) in [
             ("lifes_work", 0, 17, 1, "PersonalitySun"),
             ("evolution", 1, 18, 2, "PersonalityEarth"),
@@ -827,6 +911,90 @@ mod tests {
             output["activation_sequence_semantics"],
             "legacy_gate_pair_relationships_not_canonical_spheres"
         );
+    }
+
+    // Synthetic adapter fixture with all 26 activations, not an astronomical reference chart.
+    // Personality gates run 1 to 13 and Design gates 33 to 45, in the HD engine's planet order.
+    fn full_hd_fixture() -> Value {
+        let planets = [
+            "sun",
+            "earth",
+            "moon",
+            "northnode",
+            "southnode",
+            "mercury",
+            "venus",
+            "mars",
+            "jupiter",
+            "saturn",
+            "uranus",
+            "neptune",
+            "pluto",
+        ];
+        let block = |first_gate: u64| {
+            Value::Object(
+                planets
+                    .iter()
+                    .enumerate()
+                    .map(|(index, planet)| {
+                        let index = index as u64;
+                        (
+                            planet.to_string(),
+                            json!({"gate": first_gate + index, "line": index % 6 + 1, "longitude": 0.0}),
+                        )
+                    })
+                    .collect(),
+            )
+        };
+        json!({"personality_activations": block(1), "design_activations": block(33)})
+    }
+
+    #[test]
+    fn test_hd_result_returns_a_key_for_every_activation() {
+        let fixture = full_hd_fixture();
+        let chart = GeneKeysEngine::create_chart_from_hd_result(&fixture).unwrap();
+        let all_keys = GeneKeysEngine::all_activation_keys_from_hd_result(&fixture).unwrap();
+        let output = GeneKeysEngine::serialize_chart(&chart, &all_keys, 3);
+
+        // Personality first, then Design, each in the HD engine's planet order.
+        let keys = output["all_activation_keys"].as_array().unwrap();
+        assert_eq!(keys.len(), 26);
+        for (index, key_number, line, source) in [
+            (0, 1, 1, "PersonalitySun"),
+            (6, 7, 1, "PersonalityVenus"),
+            (12, 13, 1, "PersonalityPluto"),
+            (13, 33, 1, "DesignSun"),
+            (21, 41, 3, "DesignJupiter"),
+            (25, 45, 1, "DesignPluto"),
+        ] {
+            assert_eq!(keys[index]["key_number"], key_number);
+            assert_eq!(keys[index]["line"], line);
+            assert_eq!(keys[index]["source"], source);
+        }
+        // Every entry carries its labels, in the same shape as an active_keys entry.
+        for key in keys {
+            for label in ["shadow", "gift", "siddhi"] {
+                assert!(key[label].as_str().is_some_and(|text| !text.is_empty()));
+            }
+        }
+
+        // The four-key list is unchanged: the Sun and Earth keys of each side.
+        let active_keys = output["active_keys"].as_array().unwrap();
+        assert_eq!(active_keys.len(), 4);
+        for (active_index, all_index) in [(0, 0), (1, 1), (2, 13), (3, 14)] {
+            assert_eq!(active_keys[active_index], keys[all_index]);
+        }
+
+        // A missing or invalid activation fails; nothing is skipped or guessed.
+        let mut missing = full_hd_fixture();
+        missing["design_activations"]
+            .as_object_mut()
+            .unwrap()
+            .remove("venus");
+        assert!(GeneKeysEngine::all_activation_keys_from_hd_result(&missing).is_err());
+        let mut invalid = full_hd_fixture();
+        invalid["personality_activations"]["jupiter"]["line"] = json!(7);
+        assert!(GeneKeysEngine::all_activation_keys_from_hd_result(&invalid).is_err());
     }
 
     #[test]
@@ -890,7 +1058,7 @@ mod tests {
         let india = engine.cache_key(&input);
         input.birth_data.as_mut().unwrap().timezone = "UTC".to_string();
         let utc = engine.cache_key(&input);
-        assert!(india.starts_with("gk:v2:birth:"));
+        assert!(india.starts_with("gk:v3:birth:"));
         assert!(india.contains("Asia/Kolkata"));
         assert_ne!(india, utc);
     }
