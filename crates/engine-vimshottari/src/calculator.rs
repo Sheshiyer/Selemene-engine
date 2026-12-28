@@ -449,58 +449,146 @@ pub fn calculate_mahadashas(
     mahadashas
 }
 
+/// Length of a period of `years`, at second-level precision to avoid
+/// day-truncation drift
+fn period_duration(years: f64) -> Duration {
+    Duration::seconds((years * 365.25 * 86400.0) as i64)
+}
+
+/// One sub-period laid out at its full length, with the part of it that is lived
+struct SubPeriod {
+    planet: VedicPlanet,
+    /// Start, end and length of the whole sub-period
+    full_start: DateTime<Utc>,
+    full_end: DateTime<Utc>,
+    full_years: f64,
+    /// The lived part: later than `full_start` when birth falls inside the
+    /// sub-period, earlier than `full_end` when the 120-year cycle ends inside it
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+}
+
+impl SubPeriod {
+    /// Length of the lived part in years
+    fn lived_years(&self) -> f64 {
+        if self.start == self.full_start && self.end == self.full_end {
+            self.full_years
+        } else {
+            (self.end - self.start).num_seconds() as f64 / (365.25 * 86400.0)
+        }
+    }
+
+    fn to_antardasha(&self, pratyantardashas: Vec<Pratyantardasha>) -> crate::models::Antardasha {
+        crate::models::Antardasha {
+            planet: self.planet,
+            start_date: self.start,
+            end_date: self.end,
+            duration_years: self.lived_years(),
+            pratyantardashas,
+        }
+    }
+
+    fn to_pratyantardasha(&self) -> Pratyantardasha {
+        Pratyantardasha {
+            planet: self.planet,
+            start_date: self.start,
+            end_date: self.end,
+            duration_days: self.lived_years() * 365.25,
+        }
+    }
+}
+
+/// Lay out the nine sub-periods of a period and keep what is lived
+///
+/// # Arguments
+/// * `lord` - Ruler of the parent period; its own sub-period comes first
+/// * `full_start` - Where the whole parent period begins. For the period running
+///   at birth this is before birth.
+/// * `full_years` - Length of the whole parent period
+/// * `lived` - Earliest and latest instants to keep (birth and the end of the
+///   120-year cycle)
+///
+/// # Logic
+/// - Each sub-period lasts (parent years × sub-period lord's years) / 120, counted
+///   on the parent's full length, never on the balance left at birth
+/// - Sub-periods that ended before birth are left out and the one running at birth
+///   is cut to what remains of it. B.V. Raman, Astrology for Beginners,
+///   "Sub-periods": add the Bhuktis from the start of the Dasa until they exceed
+///   the expired portion; the excess is the balance of the Bhukti at birth.
+fn lay_out_sub_periods(
+    lord: VedicPlanet,
+    full_start: DateTime<Utc>,
+    full_years: f64,
+    lived: (DateTime<Utc>, DateTime<Utc>),
+) -> Vec<SubPeriod> {
+    let mut sub_periods = Vec::with_capacity(9);
+    let mut planet = lord;
+    let mut cursor = full_start;
+
+    for _ in 0..9 {
+        let sub_years = (full_years * planet.period_years() as f64) / 120.0;
+        let sub_end = cursor + period_duration(sub_years);
+
+        let start = cursor.max(lived.0);
+        let end = sub_end.min(lived.1);
+        if start < end {
+            sub_periods.push(SubPeriod {
+                planet,
+                full_start: cursor,
+                full_end: sub_end,
+                full_years: sub_years,
+                start,
+                end,
+            });
+        }
+
+        cursor = sub_end;
+        planet = planet.next_planet();
+    }
+
+    sub_periods
+}
+
 /// W1-S6-06: Calculate Antardasha sub-periods within a Mahadasha
 ///
 /// # Arguments
 /// * `mahadasha` - The parent Mahadasha period
 ///
 /// # Returns
-/// Vec of 9 Antardasha periods
+/// The Antardasha periods from `mahadasha.start_date` on: nine for a whole
+/// Mahadasha, fewer for the balance left at birth. `pratyantardashas` is left
+/// empty.
 ///
 /// # Logic
 /// - Antardasha sequence starts with Mahadasha lord
-/// - Each Antardasha duration = (Mahadasha_years × Antardasha_planet_years) / 120
-/// - Cycles through all 9 planets in Vimshottari order
+/// - Each Antardasha duration = (Mahadasha lord's years × Antardasha_planet_years) / 120
+/// - A Mahadasha shorter than its lord's years is taken as the balance left at
+///   birth: the whole period began before `start_date`, the Antardashas that ended
+///   before it are left out and the one running at it is cut to what remains
 pub fn calculate_antardashas(mahadasha: &Mahadasha) -> Vec<crate::models::Antardasha> {
-    use crate::models::Antardasha;
+    let full_years = mahadasha.planet.period_years() as f64;
+    let (full_start, lived) = if mahadasha.duration_years < full_years {
+        (
+            mahadasha.end_date - period_duration(full_years),
+            (mahadasha.start_date, DateTime::<Utc>::MAX_UTC),
+        )
+    } else {
+        (
+            mahadasha.start_date,
+            (DateTime::<Utc>::MIN_UTC, DateTime::<Utc>::MAX_UTC),
+        )
+    };
 
-    let maha_planet = mahadasha.planet;
-    let maha_start = mahadasha.start_date;
-
-    let mut antardashas = Vec::new();
-    let mut current_start = maha_start;
-
-    // Antardasha sequence starts with Mahadasha lord, cycles through all 9
-    let mut planet = maha_planet;
-
-    for _ in 0..9 {
-        // Duration formula: (Mahadasha_years × Antardasha_planet_years) / 120
-        let antar_duration_years =
-            (mahadasha.duration_years * planet.period_years() as f64) / 120.0;
-
-        // Use seconds precision to avoid day-truncation drift
-        let antar_duration_seconds = (antar_duration_years * 365.25 * 86400.0) as i64;
-        let end_date = current_start + Duration::seconds(antar_duration_seconds);
-
-        antardashas.push(Antardasha {
-            planet,
-            start_date: current_start,
-            end_date,
-            duration_years: antar_duration_years,
-            pratyantardashas: vec![], // Will be filled by W1-S6-07
-        });
-
-        current_start = end_date;
-        planet = planet.next_planet();
-    }
-
-    antardashas
+    lay_out_sub_periods(mahadasha.planet, full_start, full_years, lived)
+        .iter()
+        .map(|antar| antar.to_antardasha(vec![]))
+        .collect()
 }
 
 /// W1-S6-07: Calculate Pratyantardasha sub-sub-periods within an Antardasha
 ///
 /// # Arguments
-/// * `antardasha` - The parent Antardasha period
+/// * `antardasha` - The parent Antardasha period, taken as a whole one
 ///
 /// # Returns
 /// Vec of 9 Pratyantardasha periods
@@ -509,70 +597,68 @@ pub fn calculate_antardashas(mahadasha: &Mahadasha) -> Vec<crate::models::Antard
 /// - Pratyantardasha sequence starts with Antardasha lord
 /// - Each Pratyantardasha duration = (Antardasha_years × Pratyantardasha_planet_years) / 120
 /// - Cycles through all 9 planets in Vimshottari order
+/// - An Antardasha cut by birth does not record where it began, so its third
+///   level comes from `calculate_complete_timeline`, not from this function
 pub fn calculate_pratyantardashas(
     antardasha: &crate::models::Antardasha,
 ) -> Vec<crate::models::Pratyantardasha> {
-    use crate::models::Pratyantardasha;
-
-    let antar_planet = antardasha.planet;
-    let antar_start = antardasha.start_date;
-
-    let mut pratyantardashas = Vec::new();
-    let mut current_start = antar_start;
-
-    // Pratyantardasha sequence starts with Antardasha lord
-    let mut planet = antar_planet;
-
-    for _ in 0..9 {
-        // Duration formula: (Antardasha_years × Pratyantardasha_planet_years) / 120
-        let pratyantar_duration_years =
-            (antardasha.duration_years * planet.period_years() as f64) / 120.0;
-        let pratyantar_duration_days = pratyantar_duration_years * 365.25;
-
-        // Use seconds precision to avoid day-truncation drift
-        let pratyantar_duration_seconds = (pratyantar_duration_days * 86400.0) as i64;
-        let end_date = current_start + Duration::seconds(pratyantar_duration_seconds);
-
-        pratyantardashas.push(Pratyantardasha {
-            planet,
-            start_date: current_start,
-            end_date,
-            duration_days: pratyantar_duration_days,
-        });
-
-        current_start = end_date;
-        planet = planet.next_planet();
-    }
-
-    pratyantardashas
+    lay_out_sub_periods(
+        antardasha.planet,
+        antardasha.start_date,
+        antardasha.duration_years,
+        (DateTime::<Utc>::MIN_UTC, DateTime::<Utc>::MAX_UTC),
+    )
+    .iter()
+    .map(SubPeriod::to_pratyantardasha)
+    .collect()
 }
 
 /// Complete timeline calculation: Build full 3-level nested structure
 ///
 /// # Arguments
-/// * `mahadashas` - Vec of 9 Mahadasha periods (from calculate_mahadashas)
+/// * `mahadashas` - Mahadasha periods from birth (from calculate_mahadashas)
 ///
 /// # Returns
 /// Complete timeline with Antardashas and Pratyantardashas populated
 ///
 /// # Structure
-/// - 9 Mahadashas (120 years total)
-/// - Each Mahadasha → 9 Antardashas
-/// - Each Antardasha → 9 Pratyantardashas
-/// - Total: 9 × 9 × 9 = 729 Pratyantardasha periods
+/// - A whole Mahadasha → 9 Antardashas, each → 9 Pratyantardashas
+/// - The Mahadasha running at birth began before birth: its sub-periods are laid
+///   out from where it began and only those from birth on are listed, the first
+///   of them cut to what remains
+/// - The last Mahadasha stops 120 years after birth, and so do its sub-periods
 pub fn calculate_complete_timeline(mahadashas: Vec<Mahadasha>) -> Vec<Mahadasha> {
+    // What is lived: from birth to the end of the 120-year cycle
+    let lived = match (mahadashas.first(), mahadashas.last()) {
+        (Some(first), Some(last)) => (first.start_date, last.end_date),
+        _ => return mahadashas,
+    };
+
     mahadashas
         .into_iter()
-        .map(|mut maha| {
-            // Calculate Antardashas for this Mahadasha
-            let antardashas = calculate_antardashas(&maha);
+        .enumerate()
+        .map(|(index, mut maha)| {
+            let full_years = maha.planet.period_years() as f64;
+            // Only the Mahadasha running at birth began before its `start_date`
+            let full_start = if index == 0 {
+                maha.end_date - period_duration(full_years)
+            } else {
+                maha.start_date
+            };
 
-            // Calculate Pratyantardashas for each Antardasha
-            maha.antardashas = antardashas
-                .into_iter()
-                .map(|mut antar| {
-                    antar.pratyantardashas = calculate_pratyantardashas(&antar);
-                    antar
+            maha.antardashas = lay_out_sub_periods(maha.planet, full_start, full_years, lived)
+                .iter()
+                .map(|antar| {
+                    let pratyantardashas = lay_out_sub_periods(
+                        antar.planet,
+                        antar.full_start,
+                        antar.full_years,
+                        lived,
+                    )
+                    .iter()
+                    .map(SubPeriod::to_pratyantardasha)
+                    .collect();
+                    antar.to_antardasha(pratyantardashas)
                 })
                 .collect();
 
@@ -1354,7 +1440,12 @@ mod tests {
             complete.len()
         );
 
+        // The first and last Mahadashas are parts of one period, cut by birth and by
+        // the end of the cycle; every Mahadasha between them is whole.
         for (i, maha) in complete.iter().enumerate() {
+            if maha.duration_years < maha.planet.period_years() as f64 {
+                continue;
+            }
             assert_eq!(
                 maha.antardashas.len(),
                 9,
@@ -1372,36 +1463,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn test_complete_timeline_total_pratyantardashas() {
-        // Generate complete chart — Jupiter balance=10 < full 16, so 10 mahadashas
-        let birth = Utc.with_ymd_and_hms(1985, 6, 15, 14, 30, 0).unwrap();
-        let mahadashas = calculate_mahadashas(birth, VedicPlanet::Jupiter, 10.0);
-
-        let complete = calculate_complete_timeline(mahadashas);
-
-        // Count total Pratyantardashas
-        let total_pratyantar: usize = complete
-            .iter()
-            .map(|maha| {
-                maha.antardashas
-                    .iter()
-                    .map(|antar| antar.pratyantardashas.len())
-                    .sum::<usize>()
-            })
-            .sum();
-
-        // Each Mahadasha has 9×9=81 pratyantardashas. With 10 mahadashas: 810
-        let expected = complete.len() * 9 * 9;
-        assert_eq!(
-            total_pratyantar,
-            expected,
-            "Should have {} total Pratyantardashas ({}×9×9)",
-            expected,
-            complete.len()
-        );
     }
 
     #[test]
@@ -1442,8 +1503,8 @@ mod tests {
 
         let complete = calculate_complete_timeline(mahadashas);
 
-        // First Mahadasha should have 9 Antardashas even though partial
-        assert_eq!(complete[0].antardashas.len(), 9);
+        // The Antardashas left to run start at birth
+        assert_eq!(complete[0].antardashas[0].start_date, birth);
 
         // Verify Antardashas sum to partial Mahadasha duration
         let antar_total: f64 = complete[0]
@@ -1454,6 +1515,79 @@ mod tests {
         assert!(
             (antar_total - balance).abs() < 0.01,
             "Antardasha durations should sum to balance period"
+        );
+    }
+
+    /// B.V. Raman, Astrology for Beginners, "Sub-periods": with the Moon at 22°35'
+    /// Sagittarius (9°15' into Purvashadha), 13y 10m 15d of Venus dasa has expired and
+    /// 6y 1m 15d remains. The bhuktis run at full length from where the dasa began:
+    /// Venus to Jupiter have expired and birth falls in Saturn's bhukti with 2y 1m 15d
+    /// left. The book divides each sub-period "similarly", so the third level is cut
+    /// the same way.
+    #[test]
+    fn test_sub_periods_at_birth_follow_the_expired_portion() {
+        // A made-up birth moment: only the Moon's place comes from the worked example.
+        let birth = Utc.with_ymd_and_hms(2001, 3, 4, 5, 6, 7).unwrap();
+        let moon_longitude = 240.0 + 22.0 + 35.0 / 60.0;
+
+        let nakshatra = get_nakshatra_from_longitude(moon_longitude);
+        assert_eq!(nakshatra.ruling_planet, VedicPlanet::Venus);
+        let balance = calculate_dasha_balance(moon_longitude, nakshatra);
+        assert!((balance - 6.125).abs() < 0.001, "balance {}", balance);
+
+        let timeline =
+            calculate_complete_timeline(calculate_mahadashas(birth, VedicPlanet::Venus, balance));
+        let venus = &timeline[0];
+
+        // Still to run at birth: the rest of Saturn, then Mercury and Ketu.
+        let lords: Vec<VedicPlanet> = venus.antardashas.iter().map(|a| a.planet).collect();
+        assert_eq!(
+            lords,
+            vec![VedicPlanet::Saturn, VedicPlanet::Mercury, VedicPlanet::Ketu]
+        );
+
+        let at_birth = &venus.antardashas[0];
+        assert_eq!(at_birth.start_date, birth);
+        assert!(
+            (at_birth.duration_years - 2.125).abs() < 0.001,
+            "Saturn bhukti left at birth: {}",
+            at_birth.duration_years
+        );
+        // Mercury's bhukti keeps its full 2y 10m.
+        assert!((venus.antardashas[1].duration_years - 20.0 * 17.0 / 120.0).abs() < 1e-9);
+        assert_eq!(venus.antardashas[2].end_date, venus.end_date);
+
+        // Saturn's bhukti is 3y 2m; 1y 0m 15d of it has expired, which covers its
+        // Saturn and Mercury antaras and part of Ketu's.
+        let antara_at_birth = &at_birth.pratyantardashas[0];
+        assert_eq!(antara_at_birth.planet, VedicPlanet::Ketu);
+        assert_eq!(antara_at_birth.start_date, birth);
+        assert!((antara_at_birth.duration_days - 33.99).abs() < 0.5);
+
+        let current = find_current_period(&timeline, birth + Duration::days(1)).unwrap();
+        assert_eq!(current.antardasha.planet, VedicPlanet::Saturn);
+        assert_eq!(current.pratyantardasha.planet, VedicPlanet::Ketu);
+
+        // The 120-year cycle closes with the part of Venus dasa that had expired at
+        // birth: its bhuktis from Venus to Jupiter, and Saturn's up to the same point.
+        let closing: Vec<VedicPlanet> = timeline
+            .last()
+            .unwrap()
+            .antardashas
+            .iter()
+            .map(|a| a.planet)
+            .collect();
+        assert_eq!(
+            closing,
+            vec![
+                VedicPlanet::Venus,
+                VedicPlanet::Sun,
+                VedicPlanet::Moon,
+                VedicPlanet::Mars,
+                VedicPlanet::Rahu,
+                VedicPlanet::Jupiter,
+                VedicPlanet::Saturn
+            ]
         );
     }
 
@@ -1512,23 +1646,13 @@ mod tests {
 
     #[test]
     fn test_binary_search_efficiency() {
-        // Verify binary search works with full 729 periods
+        // Verify binary search works across the whole timeline
         let birth = Utc.with_ymd_and_hms(1990, 1, 1, 0, 0, 0).unwrap();
         let starting_planet = VedicPlanet::Mars;
         let balance = 5.0;
 
         let mahadashas = calculate_mahadashas(birth, starting_planet, balance);
         let complete = calculate_complete_timeline(mahadashas);
-
-        // Count total pratyantardashas: N mahadashas × 9 antardashas × 9 pratyantardashas
-        let mut total_periods = 0;
-        for maha in &complete {
-            for antar in &maha.antardashas {
-                total_periods += antar.pratyantardashas.len();
-            }
-        }
-        let expected = complete.len() * 9 * 9;
-        assert_eq!(total_periods, expected);
 
         // Test search at various points
         let test_times = vec![

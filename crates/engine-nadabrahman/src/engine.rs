@@ -15,7 +15,8 @@ use sha2::{Digest, Sha256};
 use std::time::Instant;
 
 use crate::data::{
-    get_chakra_frequency, get_prahar_ragas, get_raga, get_ragas_for_dosha, get_ragas_for_rasa,
+    get_chakra_frequency, get_prahar_qualities, get_prahar_ragas, get_raga, get_ragas_for_dosha,
+    get_ragas_for_rasa,
 };
 use crate::models::{
     ChakraFrequency, NadaBrahmanAnalysis, Prahar, PraharRecommendation, RagaRecommendation,
@@ -143,14 +144,23 @@ impl NadaBrahmanEngine {
             score: 0.5,
         });
 
+        // The data file is the one record of each prahar's dosha and energy.
+        let (dosha_dominance, energy_quality) =
+            get_prahar_qualities(prahar.number()).ok_or_else(|| {
+                EngineError::CalculationError(format!(
+                    "time_raga_mappings.json has no dosha and energy for prahar {}",
+                    prahar.number()
+                ))
+            })?;
+
         let time_recommendation = PraharRecommendation {
             prahar_name: prahar.name().to_string(),
             prahar_number: prahar.number(),
             time_range: prahar.time_range().to_string(),
             primary_raga: primary_raga.clone(),
             secondary_ragas: time_ragas.iter().skip(1).cloned().collect(),
-            dosha_dominance: self.prahar_dosha(prahar).to_string(),
-            energy_quality: self.prahar_energy(prahar).to_string(),
+            dosha_dominance,
+            energy_quality,
         };
 
         // Combine recommendations from multiple sources
@@ -231,30 +241,6 @@ impl NadaBrahmanEngine {
                 .or_insert(rec);
         }
         seen.into_values().collect()
-    }
-
-    /// Get the dominant dosha for a prahar
-    fn prahar_dosha(&self, prahar: Prahar) -> &'static str {
-        match prahar {
-            Prahar::First | Prahar::Second => "kapha",
-            Prahar::Third | Prahar::Fourth => "pitta",
-            Prahar::Fifth | Prahar::Sixth => "vata",
-            Prahar::Seventh | Prahar::Eighth => "vata",
-        }
-    }
-
-    /// Get the energy quality for a prahar
-    fn prahar_energy(&self, prahar: Prahar) -> &'static str {
-        match prahar {
-            Prahar::First => "ascending",
-            Prahar::Second => "expansive",
-            Prahar::Third => "peak",
-            Prahar::Fourth => "sustaining",
-            Prahar::Fifth => "transitional",
-            Prahar::Sixth => "inward",
-            Prahar::Seventh => "deep",
-            Prahar::Eighth => "awakening",
-        }
     }
 
     /// Serialize analysis to JSON
@@ -520,6 +506,35 @@ mod tests {
             .as_u64()
             .unwrap();
         (prahar, output.result["time_basis"].clone())
+    }
+
+    /// `time_raga_mappings.json` is the reference for each prahar's dosha and
+    /// energy: the engine returns what the file records.
+    #[tokio::test]
+    async fn test_prahar_dosha_and_energy_follow_the_data_file() {
+        let prahars = crate::data::raga_db().time_mappings["prahars"]
+            .as_array()
+            .unwrap();
+        assert_eq!(prahars.len(), 8);
+
+        for entry in prahars {
+            let hour = entry["start_hour"].as_u64().unwrap();
+            let input = input_at(&format!("2026-03-10T{:02}:30:00Z", hour), vec![]);
+            let output = NadaBrahmanEngine::new().calculate(input).await.unwrap();
+            let time = &output.result["time_recommendation"];
+
+            assert_eq!(time["prahar_number"], entry["prahar"]);
+            assert_eq!(
+                time["dosha_dominance"], entry["dosha_dominant"],
+                "dosha of prahar {}",
+                entry["prahar"]
+            );
+            assert_eq!(
+                time["energy_quality"], entry["energy"],
+                "energy of prahar {}",
+                entry["prahar"]
+            );
+        }
     }
 
     #[tokio::test]

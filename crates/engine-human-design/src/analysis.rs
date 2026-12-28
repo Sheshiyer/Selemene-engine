@@ -325,6 +325,9 @@ pub fn analyze_channels(activations: &[Activation]) -> Vec<Channel> {
 /// - Manifesting Generator: Sacral defined AND connected to throat
 /// - Manifestor: Throat connected to motor (Heart/Solar Plexus/Root) WITHOUT Sacral defined
 /// - Projector: Sacral undefined, at least one other center defined
+///
+/// "Connected" covers a motor that reaches the Throat through a chain of active
+/// channels as well as one joined to it by a single channel.
 pub fn determine_type(centers: &HashMap<Center, CenterState>, channels: &[Channel]) -> HDType {
     let sacral_defined = centers
         .get(&Center::Sacral)
@@ -566,6 +569,8 @@ pub fn analyze_hd_chart(chart: &mut HDChart) -> Result<(), String> {
 
 // Helper functions
 
+/// True when a motor centre reaches the Throat through active channels, either by
+/// one channel or by a chain that passes through other defined centres.
 fn is_throat_connected_to_motor(channels: &[Channel]) -> bool {
     let motor_centers = [
         Center::Heart,
@@ -574,22 +579,29 @@ fn is_throat_connected_to_motor(channels: &[Channel]) -> bool {
         Center::Sacral,
     ];
 
-    channels.iter().any(|channel| {
-        CANONICAL_CHANNEL_SPECS.iter().any(|spec| {
-            let same_channel = (spec.gate1 == channel.gate1 && spec.gate2 == channel.gate2)
-                || (spec.gate1 == channel.gate2 && spec.gate2 == channel.gate1);
-            if !same_channel {
-                return false;
-            }
+    // An active channel defines both centres it joins, so walking active channels
+    // from the Throat visits exactly the centres that are defined together with it.
+    let mut adjacency: HashMap<Center, HashSet<Center>> = HashMap::new();
+    for channel in channels {
+        if let Some(spec) = CANONICAL_CHANNEL_SPECS.iter().find(|spec| {
+            (spec.gate1 == channel.gate1 && spec.gate2 == channel.gate2)
+                || (spec.gate1 == channel.gate2 && spec.gate2 == channel.gate1)
+        }) {
+            adjacency
+                .entry(spec.centers[0])
+                .or_default()
+                .insert(spec.centers[1]);
+            adjacency
+                .entry(spec.centers[1])
+                .or_default()
+                .insert(spec.centers[0]);
+        }
+    }
 
-            let has_throat = spec.centers.contains(&Center::Throat);
-            let has_motor = spec
-                .centers
-                .iter()
-                .any(|center| motor_centers.contains(center));
-            has_throat && has_motor
-        })
-    })
+    let mut reached = HashSet::new();
+    dfs(Center::Throat, &adjacency, &mut reached);
+
+    motor_centers.iter().any(|motor| reached.contains(motor))
 }
 
 fn is_g_connected_to_throat(channels: &[Channel]) -> bool {
@@ -783,6 +795,40 @@ mod tests {
 
         let hd_type = determine_type(&centers, &channels);
         assert_eq!(hd_type, HDType::ManifestingGenerator);
+    }
+
+    /// Jovian Archive, "The 4 Human Design Types": a Manifestor has "a motor Center
+    /// (Root, Solar Plexus, or Heart) connected to the Throat, but no Defined Sacral
+    /// Center". The Root has no channel to the Throat, so the connection may run
+    /// through other defined centres.
+    #[test]
+    fn test_determine_type_counts_direct_and_indirect_motor_to_throat() {
+        fn type_for(gates: &[u8]) -> HDType {
+            let activations: Vec<Activation> = gates
+                .iter()
+                .map(|&gate| Activation {
+                    planet: Planet::Sun,
+                    gate,
+                    line: 1,
+                    longitude: 0.0,
+                })
+                .collect();
+            determine_type(
+                &analyze_centers(&activations),
+                &analyze_channels(&activations),
+            )
+        }
+
+        // Direct: Heart to Throat (21-45).
+        assert_eq!(type_for(&[21, 45]), HDType::Manifestor);
+        // Indirect: Root to Spleen (32-54), Spleen to Throat (57-20).
+        assert_eq!(type_for(&[32, 54, 57, 20]), HDType::Manifestor);
+        // Indirect: Heart to G (25-51), G to Throat (1-8).
+        assert_eq!(type_for(&[25, 51, 1, 8]), HDType::Manifestor);
+        // Indirect with a defined Sacral: Sacral to G (5-15), G to Throat (1-8).
+        assert_eq!(type_for(&[5, 15, 1, 8]), HDType::ManifestingGenerator);
+        // No link: Heart to G (25-51) and Ajna to Throat (17-62) are separate areas.
+        assert_eq!(type_for(&[25, 51, 17, 62]), HDType::Projector);
     }
 
     #[test]
