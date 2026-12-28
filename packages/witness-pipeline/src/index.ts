@@ -19,6 +19,7 @@ export * from './patterns/extractor.js';
 export * from './patterns/retrieval.js';
 export * from './patterns/vector-store.js';
 export * from './patterns/cloudflare-vectorize.js';
+export * from './patterns/file-store.js';
 export * from './notebooklm/slides-prompt.js';
 export * from './jev/index.js';
 export {

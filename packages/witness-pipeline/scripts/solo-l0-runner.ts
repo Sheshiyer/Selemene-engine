@@ -14,18 +14,23 @@ import { runFinalVerification } from '../src/orchestrator/final-verification.js'
 import { renderLocalArtifacts } from '../src/assets/render-pipeline.js';
 import { resolveBrandConfigPath } from '../src/assets/brand-loader.js';
 import { createLlmCall } from './lib/multi-llm.js';
+import { FilePatternStore } from '../src/patterns/file-store.js';
 
 const SOLO_DIR = process.argv[2];
 const LIVE_MODE = process.argv.includes('--live');
 const MODE_PATH = resolve(process.cwd(), 'modes/integrated-kundali-l0.md');
 
 if (!SOLO_DIR) {
-  console.error('Usage: BRAND_CONFIG_PATH=<brand-config.yaml> tsx scripts/solo-l0-runner.ts <solo-dir> [--live]');
+  console.error('Usage: BRAND_CONFIG_PATH=<brand-config.yaml> tsx scripts/solo-l0-runner.ts <solo-dir> [--live] [--patterns=<file.jsonl>]');
   process.exit(1);
 }
 
 // Resolve up front so a missing BRAND_CONFIG_PATH fails before any engine or LLM work.
 const BRAND_CONFIG = resolveBrandConfigPath();
+
+// Optional pattern memory: one JSON Lines file, read before the run and written after it.
+const PATTERNS_ARG = process.argv.find((a) => a.startsWith('--patterns='));
+const PATTERNS_FILE = PATTERNS_ARG ? resolve(PATTERNS_ARG.slice('--patterns='.length)) : undefined;
 
 async function main() {
   const soloName = basename(SOLO_DIR);
@@ -48,7 +53,7 @@ async function main() {
     confidence: 'manual',
   };
 
-  console.log('Birth:', subject.birth_date, subject.birth_time, normalized.timezone, 'lat', normalized.latitude, 'lng', normalized.longitude);
+  // Birth values are not printed: console output ends up in logs and lessons.
   console.log('Engines loaded:', engineResults.length);
 
   const req: ReportGenerationRequest = {
@@ -77,11 +82,17 @@ async function main() {
     ? createLlmCall({ temperature: 0.7, timeout_ms: 180000 })
     : createStubLLM(engineResults);
 
+  const patternStore = PATTERNS_FILE
+    ? new FilePatternStore(PATTERNS_FILE, { run: soloName, excludeRun: soloName })
+    : undefined;
   const orchestrator = new IntegratedReadingOrchestrator({ mode, llm });
   const runResult = await orchestrator.run({
     subjectNames: [subject.name],
     engineResultsBySubject: [engineResults],
     consciousnessLevel: 5,
+    ...(patternStore
+      ? { retriever: patternStore, retrievalQuery: buildEngineFactBlock(engineResults), retrievalFilters: { mode: mode.frontmatter.mode } }
+      : {}),
   });
   console.log('Orchestrator done. Register:', runResult.register, 'Passes:', runResult.passes.length, 'Patterns:', runResult.patterns.length);
 
@@ -98,7 +109,12 @@ async function main() {
     passes: runResult.passes,
   });
 
-  const patternLearning = { extracted: patterns.length, upserted: patterns.length, skipped: 0 };
+  // Patterns are stored only when --patterns names a store. Without one, none is upserted.
+  const stored = patternStore
+    ? await patternStore.upsertPatterns(patterns)
+    : { upserted: 0, skipped: patterns.length };
+  const patternLearning = { extracted: patterns.length, upserted: stored.upserted, skipped: stored.skipped };
+  if (patternStore) console.log('Patterns retrieved:', runResult.retrieved_patterns?.length ?? 0, 'stored:', stored.upserted);
 
   const sourcePackDir = join(SOLO_DIR, 'new-l0-source-pack');
   const sourcePack = await createSourcePack({
