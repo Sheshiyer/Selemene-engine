@@ -24,7 +24,7 @@
 //! Use `register_bridge_engines()` or `register_bridge_engines_from_env()` to
 //! automatically register all TS engines (tarot, i-ching, enneagram, sacred-geometry, sigil-forge).
 
-// Workflow module with full spectrum, caching, and synthesis
+// Workflow module: registry and shared types
 pub mod workflow;
 
 pub use noesis_core::{
@@ -33,26 +33,9 @@ pub use noesis_core::{
 
 // Re-export workflow types
 pub use workflow::models::SynthesisResult;
-pub use workflow::synthesis::{
-    BirthBlueprintSynthesizer, CrossEngineTheme, DailyPracticeSynthesizer, FullSpectrumSynthesizer,
-    Synthesizer, ThemeCategory,
-};
 pub use workflow::{
-    EngineCategory,
-    ExtAlignment as Alignment,
-    ExtTension as Tension,
-    FullSpectrumConfig,
-    FullSpectrumResult,
-    FullSpectrumWorkflow,
-    InquiryType,
-    SynthesisType,
-    TemporalWindow,
-    Theme,
-    WitnessPrompt,
-    // New workflow infrastructure
-    WorkflowExecutor,
-    WorkflowOutput,
-    WorkflowRegistry,
+    ExtAlignment as Alignment, ExtTension as Tension, InquiryType, SynthesisType, TemporalWindow,
+    Theme, WitnessPrompt, WorkflowOutput, WorkflowRegistry,
 };
 
 // Re-export bridge types for convenience
@@ -84,7 +67,7 @@ use tracing::{info, info_span, instrument, warn, Instrument};
 ///
 /// Routing invariant: this type is registration and lookup infrastructure only.
 /// API routes and workflow handlers must dispatch calculations through
-/// `WorkflowOrchestrator` / `WorkflowExecutor` rather than invoking engines
+/// `WorkflowOrchestrator` rather than invoking engines
 /// directly from transport-layer code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExecutionRoutingSnapshot {
@@ -165,7 +148,7 @@ impl EngineRegistry {
     /// Execute an engine directly from the registry.
     ///
     /// This path is intentionally observable so tests can detect direct engine
-    /// execution that bypasses `WorkflowOrchestrator` / `WorkflowExecutor`.
+    /// execution that bypasses `WorkflowOrchestrator`.
     pub async fn execute(
         &self,
         engine_id: &str,

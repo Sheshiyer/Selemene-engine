@@ -3,8 +3,6 @@
 //! Tests all 6 workflows with mock engines to verify:
 //! - Correct engine coordination
 //! - Partial failure handling
-//! - Parallel execution timing
-//! - Full spectrum synthesis
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -12,14 +10,11 @@ use noesis_core::{
     BirthData, CalculationMetadata, Coordinates, EngineError, EngineInput, EngineOutput, Precision,
     ValidationResult,
 };
-use noesis_orchestrator::{
-    ConsciousnessEngine, EngineCategory, FullSpectrumConfig, FullSpectrumResult,
-    FullSpectrumSynthesizer, FullSpectrumWorkflow, WorkflowOrchestrator,
-};
+use noesis_orchestrator::{ConsciousnessEngine, WorkflowOrchestrator};
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // ---------------------------------------------------------------------------
 // Mock Engine Implementation
@@ -52,18 +47,8 @@ impl MockEngine {
         self
     }
 
-    fn with_delay(mut self, delay_ms: u64) -> Self {
-        self.delay_ms = delay_ms;
-        self
-    }
-
     fn failing(mut self) -> Self {
         self.should_fail = true;
-        self
-    }
-
-    fn with_result(mut self, result: serde_json::Value) -> Self {
-        self.result_data = result;
         self
     }
 }
@@ -181,70 +166,6 @@ fn create_birth_input() -> EngineInput {
     }
 }
 
-fn create_full_spectrum_engines() -> HashMap<String, Arc<dyn ConsciousnessEngine>> {
-    let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-
-    // Add all 14 engines
-    let engine_configs = [
-        (
-            "numerology",
-            json!({"life_path": 6, "gifts": ["leadership", "creativity"]}),
-        ),
-        (
-            "human-design",
-            json!({"type": "Generator", "authority": "Sacral"}),
-        ),
-        (
-            "gene-keys",
-            json!({"shadow": "Control", "gift": "Leadership", "siddhi": "Mastery"}),
-        ),
-        (
-            "panchanga",
-            json!({"tithi": "Shukla Panchami", "nakshatra": "Rohini"}),
-        ),
-        (
-            "vedic-clock",
-            json!({"muhurta": "Vijaya", "favorable": true}),
-        ),
-        (
-            "biorhythm",
-            json!({"physical": 0.8, "emotional": 0.5, "intellectual": -0.2}),
-        ),
-        (
-            "vimshottari",
-            json!({"dasha": "Jupiter", "antardasha": "Venus"}),
-        ),
-        (
-            "tarot",
-            json!({"card": "The Magician", "position": "upright"}),
-        ),
-        ("i-ching", json!({"hexagram": 1, "name": "The Creative"})),
-        ("enneagram", json!({"type": 8, "wing": 9})),
-        (
-            "sigil-forge",
-            json!({"sigil": "creation", "intent": "clarity"}),
-        ),
-        ("sacred-geometry", json!({"pattern": "Flower of Life"})),
-        (
-            "biofield",
-            json!({"aura": "green", "chakras": ["heart", "throat"]}),
-        ),
-        (
-            "face-reading",
-            json!({"element": "Fire", "characteristics": ["strong jaw"]}),
-        ),
-    ];
-
-    for (id, result) in engine_configs {
-        engines.insert(
-            id.to_string(),
-            Arc::new(MockEngine::new(id).with_result(result)),
-        );
-    }
-
-    engines
-}
-
 // ---------------------------------------------------------------------------
 // Birth Blueprint Workflow Tests
 // ---------------------------------------------------------------------------
@@ -266,51 +187,6 @@ async fn test_birth_blueprint_workflow() {
     assert!(output.engine_outputs.contains_key("biofield"));
     assert!(output.engine_outputs.contains_key("face-reading"));
     assert_eq!(output.engine_outputs.len(), 5);
-}
-
-#[tokio::test]
-async fn test_birth_blueprint_with_synthesis() {
-    let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-    engines.insert(
-        "numerology".to_string(),
-        Arc::new(
-            MockEngine::new("numerology")
-                .with_result(json!({"life_path": 1, "gifts": ["leadership", "innovation"]})),
-        ),
-    );
-    engines.insert(
-        "human-design".to_string(),
-        Arc::new(
-            MockEngine::new("human-design")
-                .with_result(json!({"type": "Manifestor", "channels": ["leadership"]})),
-        ),
-    );
-    engines.insert(
-        "gene-keys".to_string(),
-        Arc::new(
-            MockEngine::new("gene-keys")
-                .with_result(json!({"gift": "Leadership", "shadow": "Control"})),
-        ),
-    );
-
-    let workflow = FullSpectrumWorkflow::new(engines);
-    let result = workflow.execute(create_birth_input()).await.unwrap();
-
-    let synthesizer = FullSpectrumSynthesizer::new();
-    let synthesis = synthesizer.synthesize(&result);
-
-    // The synthesizer detects themes based on category keywords like "gift"
-    // "gift" appears in numerology and gene-keys
-    // We verify synthesis runs and detects some cross-engine patterns
-    assert!(
-        synthesis.engines_analyzed == 3,
-        "Should analyze all 3 engines"
-    );
-    // At least verify synthesis produces some output
-    assert!(
-        !synthesis.narrative.is_empty(),
-        "Should produce synthesis narrative"
-    );
 }
 
 // ---------------------------------------------------------------------------
@@ -392,43 +268,6 @@ async fn test_creative_expression_workflow() {
 }
 
 // ---------------------------------------------------------------------------
-// Full Spectrum Workflow Tests
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn test_full_spectrum_all_engines() {
-    let engines = create_full_spectrum_engines();
-    let workflow = FullSpectrumWorkflow::new(engines);
-    let result = workflow.execute(create_birth_input()).await;
-
-    assert!(result.is_ok());
-    let output = result.unwrap();
-    assert_eq!(output.engines_attempted, 14);
-    assert_eq!(output.engines_succeeded, 14);
-
-    // Verify all categories are represented
-    assert!(output.by_category.contains_key(&EngineCategory::Natal));
-    assert!(output.by_category.contains_key(&EngineCategory::Temporal));
-    assert!(output.by_category.contains_key(&EngineCategory::Archetypal));
-    assert!(output.by_category.contains_key(&EngineCategory::Somatic));
-    assert!(output.by_category.contains_key(&EngineCategory::Creative));
-}
-
-#[tokio::test]
-async fn test_full_spectrum_synthesis() {
-    let engines = create_full_spectrum_engines();
-    let workflow = FullSpectrumWorkflow::new(engines);
-    let result = workflow.execute(create_birth_input()).await.unwrap();
-
-    let synthesizer = FullSpectrumSynthesizer::new();
-    let synthesis = synthesizer.synthesize(&result);
-
-    assert!(synthesis.engines_analyzed > 0);
-    assert!(synthesis.confidence > 0.0);
-    assert!(!synthesis.narrative.is_empty());
-}
-
-// ---------------------------------------------------------------------------
 // Workflow Error Handling Tests
 // ---------------------------------------------------------------------------
 
@@ -458,25 +297,6 @@ async fn test_workflow_handles_engine_failure() {
 }
 
 #[tokio::test]
-async fn test_full_spectrum_partial_failure() {
-    let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-    engines.insert("a".to_string(), Arc::new(MockEngine::new("a")));
-    engines.insert("b".to_string(), Arc::new(MockEngine::new("b").failing()));
-    engines.insert("c".to_string(), Arc::new(MockEngine::new("c")));
-    engines.insert("d".to_string(), Arc::new(MockEngine::new("d").failing()));
-    engines.insert("e".to_string(), Arc::new(MockEngine::new("e")));
-
-    let workflow = FullSpectrumWorkflow::new(engines);
-    let result = workflow.execute(create_birth_input()).await.unwrap();
-
-    assert_eq!(result.engines_attempted, 5);
-    assert_eq!(result.engines_succeeded, 3);
-    assert_eq!(result.failed_engines.len(), 2);
-    assert!(result.failed_engines.contains_key("b"));
-    assert!(result.failed_engines.contains_key("d"));
-}
-
-#[tokio::test]
 async fn test_workflow_not_found() {
     let orchestrator = create_test_orchestrator();
     let result = orchestrator
@@ -484,63 +304,6 @@ async fn test_workflow_not_found() {
         .await;
 
     assert!(matches!(result, Err(EngineError::WorkflowNotFound(_))));
-}
-
-// ---------------------------------------------------------------------------
-// Parallel Execution Tests
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn test_workflow_parallel_execution() {
-    let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-
-    // Each engine takes 50ms
-    for i in 0..5 {
-        let id = format!("engine-{}", i);
-        engines.insert(id.clone(), Arc::new(MockEngine::new(&id).with_delay(50)));
-    }
-
-    let config = FullSpectrumConfig {
-        engine_timeout: Duration::from_secs(1),
-        ..Default::default()
-    };
-
-    let workflow = FullSpectrumWorkflow::with_config(engines, config);
-    let start = Instant::now();
-    let result = workflow.execute(create_birth_input()).await.unwrap();
-    let elapsed = start.elapsed();
-
-    // Should complete in ~50ms (parallel), not 250ms (sequential)
-    // Allow generous overhead for test environments
-    assert!(
-        elapsed.as_millis() < 200,
-        "Parallel execution should be faster than sequential. Took {}ms",
-        elapsed.as_millis()
-    );
-    assert_eq!(result.engines_succeeded, 5);
-}
-
-#[tokio::test]
-async fn test_full_spectrum_timeout_handling() {
-    let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-    engines.insert("fast".to_string(), Arc::new(MockEngine::new("fast")));
-    engines.insert(
-        "slow".to_string(),
-        Arc::new(MockEngine::new("slow").with_delay(500)),
-    );
-
-    let config = FullSpectrumConfig {
-        engine_timeout: Duration::from_millis(100),
-        ..Default::default()
-    };
-
-    let workflow = FullSpectrumWorkflow::with_config(engines, config);
-    let result = workflow.execute(create_birth_input()).await.unwrap();
-
-    assert_eq!(result.engines_succeeded, 1);
-    assert!(result.successful_outputs.contains_key("fast"));
-    assert!(result.failed_engines.contains_key("slow"));
-    assert!(result.failed_engines["slow"].contains("Timeout"));
 }
 
 // ---------------------------------------------------------------------------
@@ -565,165 +328,4 @@ async fn test_phase_access_control() {
     assert!(result.engine_outputs.contains_key("numerology"));
     assert!(result.engine_outputs.contains_key("human-design"));
     assert!(!result.engine_outputs.contains_key("vimshottari"));
-}
-
-// ---------------------------------------------------------------------------
-// Engine Category Tests
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn test_engine_category_assignment() {
-    assert_eq!(
-        EngineCategory::from_engine_id("numerology"),
-        EngineCategory::Natal
-    );
-    assert_eq!(
-        EngineCategory::from_engine_id("human-design"),
-        EngineCategory::Natal
-    );
-    assert_eq!(
-        EngineCategory::from_engine_id("panchanga"),
-        EngineCategory::Temporal
-    );
-    assert_eq!(
-        EngineCategory::from_engine_id("tarot"),
-        EngineCategory::Archetypal
-    );
-    assert_eq!(
-        EngineCategory::from_engine_id("biofield"),
-        EngineCategory::Somatic
-    );
-    assert_eq!(
-        EngineCategory::from_engine_id("sigil-forge"),
-        EngineCategory::Creative
-    );
-}
-
-#[tokio::test]
-async fn test_category_filtering() {
-    let engines = create_full_spectrum_engines();
-    let workflow = FullSpectrumWorkflow::new(engines);
-
-    let result = workflow
-        .execute_categories(create_birth_input(), &[EngineCategory::Natal])
-        .await
-        .unwrap();
-
-    // Natal category has: numerology, human-design, gene-keys, enneagram
-    assert_eq!(result.engines_succeeded, 4);
-    assert!(result.successful_outputs.contains_key("numerology"));
-    assert!(result.successful_outputs.contains_key("human-design"));
-    assert!(result.successful_outputs.contains_key("gene-keys"));
-    assert!(result.successful_outputs.contains_key("enneagram"));
-}
-
-// ---------------------------------------------------------------------------
-// Synthesis Tests
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn test_synthesis_theme_detection() {
-    let synthesizer = FullSpectrumSynthesizer::new();
-
-    let mut successful_outputs = HashMap::new();
-    successful_outputs.insert(
-        "engine1".to_string(),
-        EngineOutput {
-            engine_id: "engine1".to_string(),
-            result: json!({"gift": "leadership"}),
-            witness_prompt: "Reflect on leadership".to_string(),
-            consciousness_level: 0,
-            metadata: CalculationMetadata {
-                calculation_time_ms: 1.0,
-                backend: "mock".to_string(),
-                precision_achieved: "standard".to_string(),
-                cached: false,
-                timestamp: Utc::now(),
-                engine_version: String::new(),
-                fallback_used: false,
-                provider_id: None,
-            },
-        },
-    );
-    successful_outputs.insert(
-        "engine2".to_string(),
-        EngineOutput {
-            engine_id: "engine2".to_string(),
-            result: json!({"strength": "leadership"}),
-            witness_prompt: "Your leadership quality".to_string(),
-            consciousness_level: 0,
-            metadata: CalculationMetadata {
-                calculation_time_ms: 1.0,
-                backend: "mock".to_string(),
-                precision_achieved: "standard".to_string(),
-                cached: false,
-                timestamp: Utc::now(),
-                engine_version: String::new(),
-                fallback_used: false,
-                provider_id: None,
-            },
-        },
-    );
-    successful_outputs.insert(
-        "engine3".to_string(),
-        EngineOutput {
-            engine_id: "engine3".to_string(),
-            result: json!({"theme": "leadership path"}),
-            witness_prompt: "Walk your leadership path".to_string(),
-            consciousness_level: 0,
-            metadata: CalculationMetadata {
-                calculation_time_ms: 1.0,
-                backend: "mock".to_string(),
-                precision_achieved: "standard".to_string(),
-                cached: false,
-                timestamp: Utc::now(),
-                engine_version: String::new(),
-                fallback_used: false,
-                provider_id: None,
-            },
-        },
-    );
-
-    let result = FullSpectrumResult {
-        execution_id: "test".to_string(),
-        by_category: HashMap::new(),
-        successful_outputs,
-        failed_engines: HashMap::new(),
-        total_time_ms: 100.0,
-        engines_attempted: 3,
-        engines_succeeded: 3,
-        timestamp: Utc::now(),
-    };
-
-    let synthesis = synthesizer.synthesize(&result);
-
-    // The synthesizer should analyze all engines and produce some output
-    assert!(
-        synthesis.engines_analyzed == 3,
-        "Should analyze all 3 engines"
-    );
-    // Even if no cross-engine themes are detected, narrative should be non-empty
-    assert!(
-        !synthesis.narrative.is_empty(),
-        "Should produce a narrative"
-    );
-}
-
-#[tokio::test]
-async fn test_synthesis_witness_prompts() {
-    let engines = create_full_spectrum_engines();
-    let workflow = FullSpectrumWorkflow::new(engines);
-    let result = workflow.execute(create_birth_input()).await.unwrap();
-
-    let synthesizer = FullSpectrumSynthesizer::new();
-    let synthesis = synthesizer.synthesize(&result);
-
-    // Each primary theme should have a witness prompt
-    for theme in &synthesis.primary_themes {
-        assert!(
-            theme.witness_prompt.is_some(),
-            "Primary theme '{}' should have witness prompt",
-            theme.theme
-        );
-    }
 }
