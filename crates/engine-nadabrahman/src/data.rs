@@ -127,6 +127,20 @@ pub fn get_prahar_ragas(prahar_number: u32) -> Vec<RagaRecommendation> {
     recommendations
 }
 
+/// Dominant dosha and energy quality of a prahar, as recorded in
+/// `time_raga_mappings.json` (`prahars[].dosha_dominant`, `prahars[].energy`)
+pub fn get_prahar_qualities(prahar_number: u32) -> Option<(String, String)> {
+    let prahars = raga_db().time_mappings.get("prahars")?.as_array()?;
+    let prahar = prahars
+        .iter()
+        .find(|p| p.get("prahar").and_then(|v| v.as_u64()) == Some(u64::from(prahar_number)))?;
+
+    Some((
+        prahar.get("dosha_dominant")?.as_str()?.to_string(),
+        prahar.get("energy")?.as_str()?.to_string(),
+    ))
+}
+
 /// Get ragas by dosha affinity
 pub fn get_ragas_for_dosha(dosha: &str) -> Vec<RagaRecommendation> {
     let db = raga_db();
