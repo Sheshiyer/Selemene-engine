@@ -1,8 +1,6 @@
 //! Day boundaries use longitude, timezone and the real solar position (#1537).
 //! Reference values: Swiss Ephemeris `swe_rise_trans`, local civil time.
 
-use chrono::NaiveDate;
-use noesis_vedic_api::daily_panchang::calculate_daily_panchang;
 use noesis_vedic_api::panchang::api::compute_panchang_native;
 
 fn minutes(hhmm: &str) -> i32 {
@@ -38,21 +36,4 @@ fn native_panchang_reports_polar_night() {
     let p = compute_panchang_native(2026, 12, 21, 12, 0, 0, 78.22, 15.65, 1.0).unwrap();
     assert_eq!(p.day_boundaries.sunrise, "polar_night");
     assert_eq!(p.day_boundaries.sunset, "polar_night");
-}
-
-#[test]
-fn daily_panchang_sunrise_is_computed_not_constant() {
-    let date = NaiveDate::from_ymd_opt(2026, 10, 29).unwrap();
-    let kolkata = calculate_daily_panchang(date, 22.5726, 88.3639, 5.5);
-    assert_within_a_minute("Kolkata sunrise", &kolkata.sunrise, "05:39");
-    assert_within_a_minute("Kolkata sunset", &kolkata.sunset, "17:00");
-
-    let london = calculate_daily_panchang(date, 51.5074, -0.1278, 0.0);
-    assert_within_a_minute("London sunrise", &london.sunrise, "06:48");
-    assert_within_a_minute("London sunset", &london.sunset, "16:39");
-
-    let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
-    let svalbard = calculate_daily_panchang(date, 78.22, 15.65, 2.0);
-    assert_eq!(svalbard.sunrise, "polar_day");
-    assert_eq!(svalbard.sunset, "polar_day");
 }

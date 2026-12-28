@@ -4,9 +4,8 @@
 //! `/panchang` (and `/sunrise-sunset`) vendor endpoint that returned 403.
 //! This module now computes the five-limb Panchanga directly via
 //! `engine-panchanga::compute_panchanga` and maps the result into the
-//! existing `Panchang` struct so `CachedVedicClient::get_panchang`,
-//! `get_complete_panchang`, and `noesis-integration::fetch_panchang` keep
-//! working with the same public contract.
+//! existing `Panchang` struct so `CachedVedicClient::get_panchang` and
+//! `get_complete_panchang` keep working with the same public contract.
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
