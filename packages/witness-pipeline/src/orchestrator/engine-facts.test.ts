@@ -62,6 +62,16 @@ describe('engine facts block', () => {
     expect(a).toBe(b);
   });
 
+  it('binds each Gene Keys sphere to the Human Design activation it is read from, and lists the spheres not supplied', () => {
+    const full = hd();
+    Object.assign((full.result as any).personality_activations, { venus: { gate: 12, line: 3 }, mars: { gate: 51, line: 6 }, jupiter: { gate: 2, line: 1 } });
+    Object.assign((full.result as any).design_activations, { moon: { gate: 30, line: 5 }, venus: { gate: 15, line: 2 }, mars: { gate: 64, line: 4 }, jupiter: { gate: 7, line: 6 } });
+    const bound = summariseEngine(full);
+    expect(bound).toContain("Gene Keys spheres (sphere key.line [activation it is read from]) Life's Work/Brand 23.4 [personality sun], Evolution 43.4 [personality earth], Radiance 49.2 [design sun], Purpose 4.2 [design earth], Attraction 30.5 [design moon], IQ 12.3 [personality venus], EQ 51.6 [personality mars], SQ 15.2 [design venus], Core/Vocation 64.4 [design mars], Culture 7.6 [design jupiter], Pearl 2.1 [personality jupiter]");
+    expect(bound).not.toContain('not supplied (do not infer)');
+    expect(summariseEngine(hd())).toContain('Gene Keys spheres not supplied (do not infer) Attraction, IQ, EQ, SQ, Core/Vocation, Culture, Pearl');
+  });
+
   it('notes missing engine results for a subject instead of dropping the subject', () => {
     const block = buildEngineFactsBlock({ subjectNames: ['A', 'B'], engineResultsBySubject: [[hd()]] });
     expect(block).toContain('### B\n- no engine results supplied');

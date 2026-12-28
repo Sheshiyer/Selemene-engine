@@ -52,6 +52,42 @@ function summariseVimshottari(r: AnyRecord): string[] {
   return out;
 }
 
+/**
+ * Gene Keys spheres, each with the Human Design activation it is read from. Gene Key n is gate n.
+ * Sphere, planet and side follow the publisher's table (genekeys.com/docs, "What planets does each
+ * sphere of the Golden Path Profile correlate to?", read 28 Dec 2026): its "Natal" is the personality
+ * side here, its "Pre-Natal / Design" the design side. The gene-keys engine returns the Sun and Earth
+ * keys only, so the other seven spheres can be bound only from these activations.
+ */
+const GENE_KEYS_SPHERES: ReadonlyArray<readonly [sphere: string, side: 'personality' | 'design', planet: string]> = [
+  ["Life's Work/Brand", 'personality', 'sun'],
+  ['Evolution', 'personality', 'earth'],
+  ['Radiance', 'design', 'sun'],
+  ['Purpose', 'design', 'earth'],
+  ['Attraction', 'design', 'moon'],
+  ['IQ', 'personality', 'venus'],
+  ['EQ', 'personality', 'mars'],
+  ['SQ', 'design', 'venus'],
+  ['Core/Vocation', 'design', 'mars'],
+  ['Culture', 'design', 'jupiter'],
+  ['Pearl', 'personality', 'jupiter'],
+];
+
+/** One fact naming every sphere whose activation is present, and one naming the spheres that are not. */
+export function geneKeysSphereFacts(personality: AnyRecord, design: AnyRecord): string[] {
+  const bound: string[] = [];
+  const missing: string[] = [];
+  for (const [sphere, side, planet] of GENE_KEYS_SPHERES) {
+    const activation = asRecord((side === 'personality' ? personality : design)[planet]);
+    if (Number.isInteger(activation.gate)) bound.push(`${sphere} ${activation.gate}.${activation.line ?? '?'} [${side} ${planet}]`);
+    else missing.push(sphere);
+  }
+  if (!bound.length) return [];
+  const out = [`Gene Keys spheres (sphere key.line [activation it is read from]) ${bound.join(', ')}`];
+  if (missing.length) out.push(`Gene Keys spheres not supplied (do not infer) ${missing.join(', ')}`);
+  return out;
+}
+
 function summariseHumanDesign(r: AnyRecord): string[] {
   const out: string[] = [];
   if (r.hd_type) out.push(`Type ${r.hd_type}`);
@@ -75,6 +111,7 @@ function summariseHumanDesign(r: AnyRecord): string[] {
   const gates = new Set<number>();
   for (const src of [pa, da]) for (const a of Object.values(src)) { const g = asRecord(a).gate; if (typeof g === 'number') gates.add(g); }
   if (gates.size) out.push(`Gates ${[...gates].sort((a, b) => a - b).join(' ')}`);
+  out.push(...geneKeysSphereFacts(pa, da));
   return out;
 }
 
