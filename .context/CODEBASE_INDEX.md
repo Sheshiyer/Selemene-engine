@@ -428,7 +428,6 @@ LOG_FORMAT=json
 | **Troubleshooting** | `docs/troubleshooting.md` | Common issues |
 | **Wave 1 Retrospective** | `docs/WAVE_1_RETROSPECTIVE.md` | Phase 1-4 summary |
 | **FreeAstrology Integration** | `.context/reports/implementations/FREE_ASTROLOGY_API_INTEGRATION_SUMMARY.md` | API integration plan |
-| **Migration Guide** | `crates/noesis-vedic-api/MIGRATION.md` | Native→API migration |
 
 ---
 

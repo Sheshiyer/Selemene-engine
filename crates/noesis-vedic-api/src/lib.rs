@@ -85,20 +85,11 @@ pub mod rate_limiter;
 // Cached client (main interface)
 pub mod cached_client;
 
-// Unified service
-pub mod service;
-
 // Resilience layer: fallback chain + exponential backoff (FAPI-098, FAPI-105)
 pub mod resilience;
 
 // Native fallback calculator (FAPI-098)
 pub mod fallback;
-
-// Batch request optimization (FAPI-106)
-pub mod batch;
-
-// Metrics and monitoring (FAPI-099)
-pub mod metrics;
 
 // Dasha types
 pub mod dasha;
@@ -127,12 +118,6 @@ pub mod panchang;
 // HTTP 429 rate limit handling with exponential backoff (FAPI-105)
 pub mod rate_limit;
 
-// Retry logic with exponential backoff (FAPI-006)
-pub mod retry;
-
-// Circuit breaker pattern (FAPI-008)
-pub mod circuit_breaker;
-
 // Transits module (FAPI-073 to FAPI-078)
 pub mod transits;
 
@@ -158,7 +143,6 @@ pub use config::{Config, ProviderType};
 pub use error::{Result, VedicApiError, VedicApiResult};
 pub use rate_limit::{RateLimitConfig, RateLimitHandler};
 pub use rate_limiter::{RateLimitStatus, RateLimiter};
-pub use service::VedicApiService;
 
 // Re-export Dasha types
 pub use dasha::{DashaLevel, DashaPeriod, DashaPlanet, DashaTree, VimshottariDasha};
