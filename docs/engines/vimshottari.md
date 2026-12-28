@@ -66,7 +66,7 @@ Renderer reads only: `mahadasha.{planet,years_remaining,start,end}`, `antardasha
 | cycle total | **120 years** | Σ of the 9 durations = 120 (asserted `types.rs:268-272`; `total_years:120` hard-coded `engine.rs:210`) |
 | sequence order | fixed wheel | `Ketu→Venus→Sun→Moon→Mars→Rahu→Jupiter→Saturn→Mercury→(Ketu)` (`next()` `types.rs:55`, fixture `correct_order` L227) |
 | birth (1st) Mahadasha | **partial** | shortened by `birth_dasha_balance` — Moon's nakshatra longitude sets the entry lord + remaining fraction (fixture `moon_data`, e.g. Sun 3.46 yr L40; `is_birth_dasha:true`); only the first period is < full |
-| `mahadashas` length | **9** | one full wheel from birth lord; `antardasha_count` = 9 per Maha (`engine.rs:149`) |
+| `mahadashas` length | **9** | one full wheel from birth lord; `antardasha_count` = 9 per whole Maha, fewer for the one running at birth and the one cut at 120 years (`engine.rs:145`) |
 | sub-period depth | up to 5 levels | `DashaLevel` = Mahadasha(9) · Antardasha(81) · Pratyantardasha(729) · Sookshma(6561) · Prana (`types.rs:103`). Default = **Antardasha** (`types.rs:107`) |
 | `pratyantardasha.days` / `duration_days` | days | sub-period durations in days, not years (`models.rs:42`, `types.rs:129`) |
 | `days_until` / `days_remaining` | i64 ≥ 0 | days to a future transition (`models.rs:209`); clamped to 0 once past (`types.rs:156`) |

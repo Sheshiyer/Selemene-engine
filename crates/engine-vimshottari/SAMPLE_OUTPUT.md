@@ -88,25 +88,18 @@ Total: ~424 days (1.167 years) - First of 9 Antardashas
 ```
 Timeline (120 years)
 │
-├── Ketu Mahadasha (4.375 years) ← FIRST PERIOD (balance)
-│   ├── Ketu-Ketu Antardasha (0.255 years = 93 days)
-│   │   ├── Ketu-Ketu-Ketu (2.0 days)
-│   │   ├── Ketu-Ketu-Venus (4.2 days)
-│   │   ├── Ketu-Ketu-Sun (1.3 days)
-│   │   ├── Ketu-Ketu-Moon (2.1 days)
-│   │   ├── Ketu-Ketu-Mars (1.5 days)
-│   │   ├── Ketu-Ketu-Rahu (3.8 days)
-│   │   ├── Ketu-Ketu-Jupiter (3.4 days)
-│   │   ├── Ketu-Ketu-Saturn (4.0 days)
-│   │   └── Ketu-Ketu-Mercury (3.6 days)
+├── Ketu Mahadasha (4.375 years) ← FIRST PERIOD (balance of 7 years; 2.625 expired before birth)
+│   ├── Ketu-Mars Antardasha (0.292 years left of 0.408) ← running at birth
+│   │   └── the Pratyantardashas still to run, the first one cut at birth
 │   │
-│   ├── Ketu-Venus Antardasha (0.729 years = 266 days)
+│   ├── Ketu-Rahu Antardasha (1.05 years)
 │   │   └── 9 Pratyantardashas...
 │   │
-│   ├── Ketu-Sun Antardasha (0.219 years = 80 days)
+│   ├── Ketu-Jupiter Antardasha (0.933 years)
 │   │   └── 9 Pratyantardashas...
 │   │
-│   └── ... (9 Antardashas total)
+│   └── ... Ketu-Saturn, Ketu-Mercury (5 Antardashas left; Ketu, Venus, Sun
+│       and Moon ended before birth)
 │
 ├── Venus Mahadasha (20.0 years)
 │   ├── Venus-Venus Antardasha (3.333 years)
@@ -119,10 +112,12 @@ Timeline (120 years)
 │
 └── ... (9 Mahadashas total)
 
-TOTALS:
+TOTALS for one whole cycle:
 - 9 Mahadashas
 - 81 Antardashas (9 × 9)
 - 729 Pratyantardashas (9 × 9 × 9)
+A timeline from birth lists the first period from birth on and closes with the
+part of it that had expired, so its two end periods hold fewer sub-periods.
 ```
 
 ---
