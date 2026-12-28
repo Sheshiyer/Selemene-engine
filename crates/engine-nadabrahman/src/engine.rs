@@ -145,8 +145,8 @@ impl NadaBrahmanEngine {
         });
 
         // The data file is the one record of each prahar's dosha and energy.
-        let (dosha_dominance, energy_quality) = get_prahar_qualities(prahar.number())
-            .ok_or_else(|| {
+        let (dosha_dominance, energy_quality) =
+            get_prahar_qualities(prahar.number()).ok_or_else(|| {
                 EngineError::CalculationError(format!(
                     "time_raga_mappings.json has no dosha and energy for prahar {}",
                     prahar.number()

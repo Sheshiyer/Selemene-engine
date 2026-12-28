@@ -265,10 +265,7 @@ export const PRAHARS: readonly PraharInfo[] = [
 
 export function getPraharForHour(hour: number): PraharInfo {
   // Each prahar owns the three hours from its start_hour.
-  return (
-    PRAHARS.find((p) => p.start_hour <= hour && hour < p.start_hour + 3) ??
-    PRAHARS[0]
-  )
+  return PRAHARS.find((p) => p.start_hour <= hour && hour < p.start_hour + 3) ?? PRAHARS[0]
 }
 
 // ---------------------------------------------------------------------------
