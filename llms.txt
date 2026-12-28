@@ -93,7 +93,6 @@ Workflow responses now include these top-level fields:
 
 ## Optional
 
-- [Bridge CLI](https://github.com/Sheshiyer/Selemene-engine/blob/main/bridges/cli/README.md): Generate tool definitions for Claude, OpenAI, LangChain
 - [MCP Integration](https://github.com/Sheshiyer/Selemene-engine/blob/main/docs/api/MCP_INTEGRATION.md): Model Context Protocol tools
 - [OpenClaw Integration](https://github.com/Sheshiyer/Selemene-engine/blob/main/docs/api/OPENCLAW_INTEGRATION.md): OpenClaw agent tools
 - [Hermes Integration](https://github.com/Sheshiyer/Selemene-engine/blob/main/docs/api/HERMES_INTEGRATION.md): NousResearch Hermes function-calling bridge

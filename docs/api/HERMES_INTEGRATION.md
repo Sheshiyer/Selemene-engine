@@ -31,7 +31,6 @@ This file now redirects to the current rich contract for narrative witness readi
 
 - Base URL + `X-API-Key`
 - `EngineInput` for raw engine/workflow calls
-- Hermes bridge code in `bridges/hermes/`
 - Tool auto-detection (OpenAI vs XML)
 
 ---

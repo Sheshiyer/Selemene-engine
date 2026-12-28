@@ -56,7 +56,7 @@
 > Built in Rust, with Swiss Ephemeris-backed astronomical calculations and validated fixtures. Outputs remain reflective, not predictive.
 >
 > Two surfaces for different callers:
-> - **Deterministic (Rust)** — direct engine + workflow calls via `@selemene/bridge` or `/api/v1/workflows/{id}/execute`.
+> - **Deterministic (Rust)** — direct engine + workflow calls via `/api/v1/workflows/{id}/execute`.
 > - **Narrative Witness** — rich multi-subject reports (language, relationship_context, L0–L5, Folio headers, NotebookLM-ready) via `packages/witness-pipeline` surfaced at `/api/v1/assets/generate`.
 >
 > Part of [Tryambakam Noesis](https://tryambakam.space) — a living inquiry field where success means you outgrow the system.
