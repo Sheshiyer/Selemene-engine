@@ -102,7 +102,7 @@ async fn test_ready_reports_bridge_degraded_with_failed_engine_details() {
             "status": "degraded",
             "engines": [
                 {"engine_id":"tarot","healthy":true,"detail":"ok","latency_ms":1},
-                {"engine_id":"sigil-forge","healthy":false,"detail":"engine unhealthy","latency_ms":2}
+                {"engine_id":"sigil-forge","healthy":false,"detail":"engine unhealthy","latency_ms":2,"implementation_version":"2.0.0"}
             ],
             "failed_engines": ["sigil-forge"]
         }),
@@ -123,4 +123,33 @@ async fn test_ready_reports_bridge_degraded_with_failed_engine_details() {
         body["bridge_engines"][1]["detail"],
         serde_json::json!("engine unhealthy")
     );
+
+    let token = common::generate_test_token(5);
+    let (status, body) =
+        common::make_authenticated_request("GET", "/api/v1/engines/capabilities", &token, None)
+            .await;
+    assert_eq!(status, StatusCode::OK, "body={body:?}");
+    let rows = body["capabilities"].as_array().unwrap();
+    let sigil = rows
+        .iter()
+        .find(|row| row["engine_id"] == "sigil-forge")
+        .unwrap();
+    assert_eq!(sigil["availability"], "unavailable");
+    assert_eq!(sigil["display_name"], "Sigil Forge");
+    assert_eq!(
+        sigil["dependencies"],
+        serde_json::json!(["typescript:bridge"])
+    );
+    assert_eq!(sigil["implementation_version"], "2.0.0");
+
+    let tarot = rows.iter().find(|row| row["engine_id"] == "tarot").unwrap();
+    assert_eq!(tarot["availability"], "available");
+    assert!(tarot.get("implementation_version").is_none());
+
+    let i_ching = rows
+        .iter()
+        .find(|row| row["engine_id"] == "i-ching")
+        .unwrap();
+    assert_eq!(i_ching["availability"], "unavailable");
+    assert!(i_ching.get("implementation_version").is_none());
 }

@@ -20,27 +20,28 @@ use crate::AppState;
 /// sidecar self-check across every TypeScript engine.
 pub const CAPABILITY_READINESS_TTL: Duration = Duration::from_secs(10);
 
-type HealthyById = HashMap<String, bool>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EngineReadiness {
+    healthy: bool,
+    implementation_version: Option<String>,
+}
 
-/// Single-entry TTL cache for the readiness-derived `engine_id -> healthy`
+type ReadinessById = HashMap<String, EngineReadiness>;
+
+/// Single-entry TTL cache for the readiness-derived `engine_id -> readiness`
 /// map. The entry is keyed by an owner id (the bridge manager's address) so
 /// distinct bridges in one process never share results. The async mutex is
 /// held across the load, so concurrent requests coalesce onto one self-check.
 #[derive(Default)]
-pub(crate) struct ReadinessCache {
-    entry: Mutex<Option<(usize, Instant, HealthyById)>>,
+struct ReadinessCache {
+    entry: Mutex<Option<(usize, Instant, ReadinessById)>>,
 }
 
 impl ReadinessCache {
-    pub(crate) async fn get_or_load<F, Fut>(
-        &self,
-        owner: usize,
-        ttl: Duration,
-        loader: F,
-    ) -> HealthyById
+    async fn get_or_load<F, Fut>(&self, owner: usize, ttl: Duration, loader: F) -> ReadinessById
     where
         F: FnOnce() -> Fut,
-        Fut: Future<Output = HealthyById>,
+        Fut: Future<Output = ReadinessById>,
     {
         let mut entry = self.entry.lock().await;
         if let Some((cached_owner, loaded_at, map)) = entry.as_ref() {
@@ -59,7 +60,7 @@ fn readiness_cache() -> &'static ReadinessCache {
     CACHE.get_or_init(ReadinessCache::default)
 }
 
-async fn healthy_by_id(state: &AppState) -> HealthyById {
+async fn readiness_by_id(state: &AppState) -> ReadinessById {
     let bridge = state.bridge();
     let owner = Arc::as_ptr(bridge) as usize;
     readiness_cache()
@@ -69,8 +70,18 @@ async fn healthy_by_id(state: &AppState) -> HealthyById {
             match bridge.readiness_status().await {
                 Ok(status) => status
                     .engines
-                    .iter()
-                    .map(|e| (e.engine_id.clone(), e.healthy))
+                    .into_iter()
+                    .map(|engine| {
+                        (
+                            engine.engine_id,
+                            EngineReadiness {
+                                healthy: engine.healthy,
+                                implementation_version: engine
+                                    .implementation_version
+                                    .filter(|version| !version.is_empty()),
+                            },
+                        )
+                    })
                     .collect(),
                 Err(_) => HashMap::new(),
             }
@@ -79,7 +90,7 @@ async fn healthy_by_id(state: &AppState) -> HealthyById {
 }
 
 pub async fn collect_capabilities(state: &AppState) -> Vec<EngineCapability> {
-    let healthy_by_id = healthy_by_id(state).await;
+    let readiness_by_id = readiness_by_id(state).await;
 
     let mut rows: Vec<EngineCapability> = state
         .bridge()
@@ -87,8 +98,9 @@ pub async fn collect_capabilities(state: &AppState) -> Vec<EngineCapability> {
         .iter()
         .map(|engine| {
             let engine_id = engine.engine_id().to_string();
-            let availability = match healthy_by_id.get(&engine_id) {
-                Some(true) => CapabilityAvailability::Available,
+            let readiness = readiness_by_id.get(&engine_id);
+            let availability = match readiness {
+                Some(readiness) if readiness.healthy => CapabilityAvailability::Available,
                 _ => CapabilityAvailability::Unavailable,
             };
             EngineCapability {
@@ -97,9 +109,10 @@ pub async fn collect_capabilities(state: &AppState) -> Vec<EngineCapability> {
                 display_name: engine.engine_name().to_string(),
                 availability,
                 runtime_kind: RuntimeKind::TypeScript,
-                dependencies: Vec::new(),
+                dependencies: vec!["typescript:bridge".to_string()],
                 required_phase: Some(engine.required_phase()),
-                implementation_version: None,
+                implementation_version: readiness
+                    .and_then(|engine| engine.implementation_version.clone()),
             }
         })
         .collect();
@@ -131,10 +144,16 @@ mod tests {
 
     fn counting_loader(
         calls: &AtomicUsize,
-    ) -> impl FnOnce() -> std::future::Ready<HealthyById> + '_ {
+    ) -> impl FnOnce() -> std::future::Ready<ReadinessById> + '_ {
         move || {
             calls.fetch_add(1, Ordering::SeqCst);
-            std::future::ready(HashMap::from([("tarot".to_string(), true)]))
+            std::future::ready(HashMap::from([(
+                "tarot".to_string(),
+                EngineReadiness {
+                    healthy: true,
+                    implementation_version: Some("1.0.0".to_string()),
+                },
+            )]))
         }
     }
 
@@ -147,7 +166,9 @@ mod tests {
         let second = cache.get_or_load(1, ttl, counting_loader(&calls)).await;
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert_eq!(first, second);
-        assert_eq!(second.get("tarot"), Some(&true));
+        let tarot = &second["tarot"];
+        assert!(tarot.healthy);
+        assert_eq!(tarot.implementation_version.as_deref(), Some("1.0.0"));
     }
 
     #[tokio::test]
