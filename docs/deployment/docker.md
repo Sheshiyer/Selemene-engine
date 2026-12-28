@@ -30,9 +30,6 @@ vim .env
 # Development mode
 docker-compose up -d
 
-# With monitoring stack
-docker-compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
-
 # View logs
 docker-compose logs -f noesis-api
 ```

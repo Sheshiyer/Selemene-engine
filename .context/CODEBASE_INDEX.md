@@ -44,7 +44,6 @@ Selemene-engine/
 │   └── sigil-forge/
 ├── data/                     # Wisdom data + ephemeris
 ├── tests/                    # E2E, load, chaos, security tests
-├── monitoring/               # Observability stack configs
 ├── .context/                 # Project documentation
 │   ├── engines/             # Engine specifications
 │   ├── reports/             # Implementation reports
@@ -369,9 +368,6 @@ docker build -f Dockerfile.prod -t noesis-api:latest .
 
 # Run with docker-compose
 docker-compose up -d
-
-# Run with monitoring stack
-docker-compose -f docker-compose.monitoring.yml up -d
 ```
 
 ### Environment Variables

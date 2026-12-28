@@ -91,7 +91,6 @@ Dockerfile                     # Multi-stage build
 Dockerfile.prod                # Production build
 README.md                      # Main documentation
 claude.md                      # AI agent instructions
-docker-compose.monitoring.yml  # Observability stack
 docker-compose.yml             # Service orchestration
 memory.md                      # Project memory
 package-lock.json              # Node dependency lock

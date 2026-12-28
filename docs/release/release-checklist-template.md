@@ -55,7 +55,6 @@ placeholders, and keep the completed version with the release artifacts.
 
 Reference:
 
-- [docs/monitoring/README.md](/Volumes/madara/2026/witnessos/Selemene-engine/docs/monitoring/README.md)
 - [docs/runbooks/README.md](/Volumes/madara/2026/witnessos/Selemene-engine/docs/runbooks/README.md)
 
 ## Security and Secrets
