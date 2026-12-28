@@ -28,7 +28,7 @@ The 64 Gene Keys derived from the Human Design gates: each gate becomes a contem
     "radiance":   [17, 45],                // [personality_sun, design_sun]
     "purpose":    [18, 26]                 // [personality_earth, design_earth]
   },
-  "active_keys": [                         // one per HD gate activation (models.rs:54 GeneKeyActivation)
+  "active_keys": [                         // the four Sun and Earth keys, Personality then Design (models.rs:54 GeneKeyActivation)
     {
       "key_number": 17,                    // 1–64
       "line": 4,                           // 1–6
@@ -37,6 +37,9 @@ The 64 Gene Keys derived from the Human Design gates: each gate becomes a contem
       "shadow": "Opinion", "gift": "Far-Sightedness", "siddhi": "Omniscience"
     }
     // …
+  ],
+  "all_activation_keys": [                 // one per HD activation, same entry shape as active_keys:
+    // 26 from birth data (Personality then Design, each in HD planet order); the same four as active_keys from gate-only input
   ],
   "frequency_assessments": [               // assess_frequencies(), frequency.rs:82 — per active key
     {
@@ -113,5 +116,5 @@ So the four sequences are the **2×2 grid** of {Personality,Design}×{Sun,Earth}
 - **No `hologenetic`/`spheres` anywhere in the engine** (grep confirms). The "hologenetic profile spheres" from the domain brief are a Gene Keys *concept* but are **not** in this codebase's output — Wave-2 must synthesise spheres from the gate pairs + `frequency_assessments`, or the engine must grow them.
 - **`programming_partner` not on the wire.** `GeneKey.programming_partner` exists in the struct (`models.rs:34`) and the renderer reads `result.programming_partner` (GeneKeys.tsx:206), but `serialize_chart` never emits it → the Programming Partner line is dead today. Confirm whether to surface it (add to serializer) or drop the renderer branch.
 - **`source` casing.** `active_keys[].source` is Rust `Debug` output (`"PersonalitySun"`, `engine.rs:231`), not `snake_case`/`Personality Sun`. Any renderer label must format it client-side.
-- **`active_keys` length is unverified by fixture.** The number of activations (how many planets × Personality/Design map to keys) isn't asserted in `reference_charts.json`; it comes from the HD engine. Expect up to 26 (the `ActivationSource` variant count) but verify against a live HD output before sizing the ring.
+- **`active_keys` holds four keys; `all_activation_keys` holds every activation.** `active_keys` is the Sun and Earth key of each side (`create_chart_from_hd_result`). `all_activation_keys` is one key per Human Design activation: 26 from birth data, the same four from gate-only input. A missing or invalid activation fails the calculation; none is skipped. Asserted by `test_hd_result_returns_a_key_for_every_activation` (`engine.rs`), on a synthetic fixture, not a reference chart.
 - **`line` source.** Lines (1–6) live on `GeneKeyActivation.line` from the HD engine; this crate does not compute them — `reference_charts.json` only carries gates, so line values aren't fixture-verified here.
