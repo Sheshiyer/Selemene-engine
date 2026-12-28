@@ -129,6 +129,8 @@ The integrated kundali spine uses 12 canonical passes (`opening`, `convergence-m
 | `modes/integrated-kundali-l5.md` | L5 | 20k–28k | Full L4 depth + explicit epistemic limits (what is known / unknown / invited) |
 | `modes/partner-synastry.md` | L2 | 3.2k–5k | Dual-subject 4-pass dyad synastry (Aletheios/Pichet/Synthesis), Kala Chakra AK↔DK asymmetry, cross-chart Arudha locks, zero raw birth data |
 
+Mode documents are revised from the lessons files in [`lessons/`](lessons/): one file per reading kind (solo, partners, business, family, hologenetic), labels only, holding what the loop has shown, what the readings taught, and a log of each change made to a mode document because of it.
+
 ## Dyad Synastry Runner (`scripts/dyad-synastry-runner.ts`)
 
 Run a two-subject comparative reading driven by `modes/partner-synastry.md`:

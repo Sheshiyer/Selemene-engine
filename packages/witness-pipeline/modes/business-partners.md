@@ -2,8 +2,9 @@
 mode: business-partners
 subject_count:
   min: 2
-  max: 2
+  max: 3
 roles:
+  - business-partner
   - business-partner
   - business-partner
 target_words:
@@ -51,10 +52,10 @@ Mapping goal: {{mapping_goal}}
 Non-predictive pattern witness for the business partnership.
 
 ## partnership-field-template
-Describe the structural and energetic field between the two business-partners using engine facts. Name roles explicitly.
+Describe the structural and energetic field between the business-partners using engine facts. Name roles explicitly. With three business-partners, take each pair in turn and then the three as one field; one pair never stands for the whole.
 
 ## decision-dynamics-template
-Witness complementary or frictional decision patterns between the business-partners. Stay descriptive.
+Witness complementary or frictional decision patterns between the business-partners. With three, say where two decide alike and the third differs, only where the engine facts show it. Stay descriptive.
 
 ## synthesis-template
 Synthesize partnership observations. One open question. No prescriptions.
@@ -67,3 +68,7 @@ Synthesize partnership observations. One open question. No prescriptions.
 ### 2026-09-27 — Jev shadow matrix: partnership-field and synthesis read as forecasts
 **Question:** What did the live Jev shadow gate flag in this mode?
 **Adopted:** Drop "success likely emerges", "ensure diverse approaches", "creates potential for breakthrough", "potentially allowing X to support Y". Describe the shared 43-23 channel and the differing types as present patterns.
+
+### 2026-12-28 — Business readings in the corpus have three people
+**Question:** Does a business reading always have two people?
+**Adopted:** No. All four business readings in the corpus have three, so the mode takes two or three. With three, the field and decision passes take each pair in turn and then the three together.

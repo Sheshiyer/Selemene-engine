@@ -240,6 +240,7 @@ describe('guardrail policy', () => {
     expect(ps.frontmatter.pass_plan.map((p) => p.id)).toEqual(['opening', 'structural-compatibility', 'energetic-dance', 'synthesis']);
     expect(ps.frontmatter.subject_count).toEqual({ min: 2, max: 2 });
     expect(ps.lessons.length).toBe(1);
+    expect(parseModeDoc(resolve(dir, 'business-partners.md')).frontmatter.subject_count).toEqual({ min: 2, max: 3 });
   });
 
   it('parser rejects an unknown jev_guardrail value', async () => {

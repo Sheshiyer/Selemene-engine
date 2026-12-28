@@ -62,6 +62,32 @@ describe('engine facts block', () => {
     expect(a).toBe(b);
   });
 
+  it('binds each Gene Keys sphere to the Human Design activation it is read from, and lists the spheres not supplied', () => {
+    const full = hd();
+    Object.assign((full.result as any).personality_activations, { venus: { gate: 12, line: 3 }, mars: { gate: 51, line: 6 }, jupiter: { gate: 2, line: 1 } });
+    Object.assign((full.result as any).design_activations, { moon: { gate: 30, line: 5 }, venus: { gate: 15, line: 2 }, mars: { gate: 64, line: 4 }, jupiter: { gate: 7, line: 6 } });
+    const bound = summariseEngine(full);
+    expect(bound).toContain("Gene Keys spheres (sphere key.line [activation it is read from]) Life's Work/Brand 23.4 [personality sun], Evolution 43.4 [personality earth], Radiance 49.2 [design sun], Purpose 4.2 [design earth], Attraction 30.5 [design moon], IQ 12.3 [personality venus], EQ 51.6 [personality mars], SQ 15.2 [design venus], Core/Vocation 64.4 [design mars], Culture 7.6 [design jupiter], Pearl 2.1 [personality jupiter]");
+    expect(bound).not.toContain('not supplied (do not infer)');
+    expect(summariseEngine(hd())).toContain('Gene Keys spheres not supplied (do not infer) Attraction, IQ, EQ, SQ, Core/Vocation, Culture, Pearl');
+  });
+
+  it("names each sphere's shadow, gift and siddhi from the gene-keys engine's all_activation_keys, and lists the spheres it does not cover", () => {
+    const key = (source: string, key_number: number) => ({ source, key_number, line: 1, shadow: `S${key_number}`, gift: `G${key_number}`, siddhi: `D${key_number}` });
+    const gk = (all_activation_keys?: unknown[]): SelemeneEngineOutput => ({ ...hd(), engine_id: 'gene-keys', result: { active_keys: [key('PersonalitySun', 23)], all_activation_keys } });
+    const four = [key('PersonalitySun', 23), key('PersonalityEarth', 43), key('DesignSun', 49), key('DesignEarth', 4)];
+    const rest = [key('DesignMoon', 30), key('PersonalityVenus', 12), key('PersonalityMars', 51), key('DesignVenus', 15), key('DesignMars', 64), key('DesignJupiter', 7), key('PersonalityJupiter', 2), key('DesignPluto', 60)];
+    const full = summariseEngine(gk([...four, ...rest]));
+    expect(full).toContain("Gene Keys sphere frequencies (sphere key: shadow → gift → siddhi) Life's Work/Brand 23: S23 → G23 → D23, Evolution 43: S43 → G43 → D43, Radiance 49: S49 → G49 → D49, Purpose 4: S4 → G4 → D4, Attraction 30: S30 → G30 → D30, IQ 12: S12 → G12 → D12, EQ 51: S51 → G51 → D51, SQ 15: S15 → G15 → D15, Core/Vocation 64: S64 → G64 → D64, Culture 7: S7 → G7 → D7, Pearl 2: S2 → G2 → D2");
+    expect(full).not.toContain('not supplied (do not infer)');
+    // Gate-only input: the engine returns the same four keys in both lists.
+    expect(summariseEngine(gk(four))).toContain('Gene Keys sphere frequencies not supplied (do not infer) Attraction, IQ, EQ, SQ, Core/Vocation, Culture, Pearl');
+    // A result from before the engine returned the field: the Key lines as before, nothing new.
+    const before = summariseEngine(gk());
+    expect(before).toContain('Key 23: S23 → G23 → D23');
+    expect(before).not.toContain('Gene Keys sphere frequencies');
+  });
+
   it('notes missing engine results for a subject instead of dropping the subject', () => {
     const block = buildEngineFactsBlock({ subjectNames: ['A', 'B'], engineResultsBySubject: [[hd()]] });
     expect(block).toContain('### B\n- no engine results supplied');

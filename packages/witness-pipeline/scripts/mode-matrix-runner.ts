@@ -1,7 +1,7 @@
 /**
  * Mode matrix runner: drive every witness mode from one manifest with real engine data.
  *
- * Usage: tsx scripts/mode-matrix-runner.ts <manifest.json> <out-dir> [--only id,id] [--stub]
+ * Usage: tsx scripts/mode-matrix-runner.ts <manifest.json> <out-dir> [--only id,id] [--stub] [--patterns=<file.jsonl>]
  *
  * Manifest: { engines_dir, runs: [{ id, mode_file, report_level?, consciousness_level, language?,
  *   subjects: [{ slug, role, name, label? }], relationship_context?, jev: off|shadow|active, jev_retry?: number }] }
@@ -14,8 +14,12 @@ import { runFinalVerification } from '../src/orchestrator/final-verification.js'
 import { createJevClient, loadTypesafeKey } from '../src/jev/client.js';
 import { createJevPassGate, type JevGateMode } from '../src/jev/pass-gate.js';
 import { createLlmCall } from './lib/multi-llm.js';
+import { buildEngineFactsBlock } from '../src/orchestrator/engine-facts.js';
+import { FilePatternStore } from '../src/patterns/file-store.js';
 
 const [MANIFEST, OUT] = process.argv.slice(2);
+const PATTERNS_ARG = process.argv.find((a) => a.startsWith('--patterns='));
+const PATTERNS_FILE = PATTERNS_ARG ? resolve(PATTERNS_ARG.slice('--patterns='.length)) : undefined;
 const STUB = process.argv.includes('--stub');
 const onlyIdx = process.argv.indexOf('--only');
 const ONLY = onlyIdx > -1 ? new Set(process.argv[onlyIdx + 1].split(',')) : null;
@@ -34,7 +38,9 @@ interface RunSpec {
 async function main() {
   const manifest = JSON.parse(await fs.readFile(MANIFEST, 'utf8')) as { engines_dir: string; runs: RunSpec[] };
   await fs.mkdir(OUT, { recursive: true });
-  const key = await loadTypesafeKey();
+  // The Jev key is read only when some run uses Jev.
+  const needsJev = manifest.runs.some((r) => (r.jev ?? 'shadow') !== 'off');
+  const key = needsJev ? await loadTypesafeKey() : undefined;
   const priorRows: any[] = ONLY
     ? await fs.readFile(join(OUT, 'matrix-summary.json'), 'utf8').then((s) => JSON.parse(s) as any[], () => [])
     : [];
@@ -70,6 +76,7 @@ async function main() {
       const runLlm = sourceBlock
         ? (system: string, user: string, options: { max_tokens: number }) => llm(system, `${user}${sourceBlock}`, options)
         : llm;
+      const patternStore = PATTERNS_FILE ? new FilePatternStore(PATTERNS_FILE, { run: run.id, excludeRun: run.id }) : undefined;
       const orch = new IntegratedReadingOrchestrator({ mode, llm: runLlm, jevGate: gate, jevRetry: { maxRetries: run.jev_retry ?? 0 } });
       const out = await orch.run({
         subjectNames: run.subjects.map((s) => s.name),
@@ -78,7 +85,19 @@ async function main() {
         language: run.language ?? 'en',
         consciousnessLevel: run.consciousness_level,
         engineResultsBySubject,
+        ...(patternStore
+          ? {
+              retriever: patternStore,
+              retrievalQuery: buildEngineFactsBlock({
+                subjectNames: run.subjects.map((s) => s.name),
+                subjectRoles: run.subjects.map((s) => ({ role: s.role, name: s.name, label: s.label })),
+                engineResultsBySubject,
+              }),
+              retrievalFilters: { mode: mode.frontmatter.mode },
+            }
+          : {}),
       });
+      const storedPatterns = patternStore ? await patternStore.upsertPatterns(out.patterns) : undefined;
       const incompletePasses = out.passes.filter((pass) => !hasCompleteEnding(pass.output));
       if (incompletePasses.length) {
         const detail = incompletePasses.map((pass) => `${pass.id} ends ${JSON.stringify(pass.output.trim().slice(-96))}`).join('; ');
@@ -113,6 +132,11 @@ async function main() {
         verification: verification.passed ? 'PASS' : `FAIL ${verification.blockers.join(',')}`,
         source_pack: sourcePack,
         supplemental_sources: run.source_notes ?? [],
+        patterns: {
+          extracted: out.patterns.length,
+          stored: storedPatterns?.upserted ?? 0,
+          retrieved: out.retrieved_patterns?.length ?? 0,
+        },
         rubric: {
           word_fit: out.passes.filter((p) => p.rubric.word_count_fit === 'pass').length,
           facts: out.passes.filter((p) => p.rubric.deterministic_fact_gate === 'pass').length,

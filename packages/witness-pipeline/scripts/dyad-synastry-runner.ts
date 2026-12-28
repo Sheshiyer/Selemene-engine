@@ -24,7 +24,9 @@ import {
   type ReportLevel,
   type SelemeneEngineOutput,
   type SourcePack,
+  buildEngineFactsBlock,
 } from '../src/index.js';
+import { FilePatternStore } from '../src/patterns/file-store.js';
 import { createLlmCall } from './lib/multi-llm.js';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -62,6 +64,8 @@ export interface DyadSynastryRunInput {
   jevGate?: JevPassGate;
   /** Optional Jev retry budget. */
   jevRetry?: { maxRetries: number };
+  /** Optional pattern memory: a JSON Lines file read before the run and written after it. */
+  patternsFile?: string;
 }
 
 export interface DyadSynastryRunResult {
@@ -234,6 +238,9 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
     sensitivity_level: 'medium' as const,
   };
 
+  const patternStore = input.patternsFile
+    ? new FilePatternStore(input.patternsFile, { run: input.pairId, excludeRun: input.pairId })
+    : undefined;
   const engineResultsBySubject = attachLineageOutput(input.subjects, input.vedicLineageOutput);
   const llm = input.llm
     ?? (input.live
@@ -254,6 +261,13 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
     engineResultsBySubject,
     consciousnessLevel,
     language: input.language,
+    ...(patternStore
+      ? {
+          retriever: patternStore,
+          retrievalQuery: buildEngineFactsBlock({ subjectNames, subjectRoles, engineResultsBySubject }),
+          retrievalFilters: { mode: mode.frontmatter.mode },
+        }
+      : {}),
   });
 
   const verification = runFinalVerification({ passes: out.passes });
@@ -291,6 +305,8 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
     );
   }
 
+  if (patternStore) await patternStore.upsertPatterns(out.patterns);
+
   return {
     pairId: input.pairId,
     mode: out.mode,
@@ -308,12 +324,14 @@ export async function runDyadSynastry(input: DyadSynastryRunInput): Promise<Dyad
 async function main(): Promise<void> {
   const [inputJsonPath, outDir] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const live = process.argv.includes('--live');
+  const patternsArg = process.argv.find((a) => a.startsWith('--patterns='));
+  const patternsFile = patternsArg ? resolve(patternsArg.slice('--patterns='.length)) : undefined;
   if (!inputJsonPath || !outDir) {
     console.error('Usage: tsx scripts/dyad-synastry-runner.ts <input.json> <output-dir> [--live]');
     process.exit(1);
   }
   const raw = JSON.parse(await fs.readFile(inputJsonPath, 'utf8')) as DyadSynastryRunInput;
-  const result = await runDyadSynastry({ ...raw, outputDir: outDir, live });
+  const result = await runDyadSynastry({ ...raw, outputDir: outDir, live, ...(patternsFile ? { patternsFile } : {}) });
   console.log(JSON.stringify({
     pairId: result.pairId,
     mode: result.mode,

@@ -12,19 +12,28 @@ interface Person {
   latitude: number; longitude: number; hd_type: string; profile: string; authority: string;
 }
 
-const BATCH_INPUTS_DIR = '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/witness-agents/.batch-inputs';
-const SOLOS_DIR = '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/Solos';
-const RESEARCH_DIR = '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/723/auto-research';
-const CONFIG_PATH = '/tmp/humdes-batch-config.json';
+// Directories come from options or environment variables and have no default
+// (see scripts/lib/loop-env.ts). People are written as labels (subject01, …);
+// the name-to-label map is kept outside the repository.
+import { LabelMap, labelBatch, resolveLoopPaths } from './lib/loop-env.js';
+import { fetchAllEngines, loadSelemeneKey, SELEMENE_BASE_URL } from '../src/selemene/fetcher.js';
+
+const PATHS = resolveLoopPaths();
+const BATCH_INPUTS_DIR = PATHS.inputsDir;
+const SOLOS_DIR = PATHS.solosDir;
+const RESEARCH_DIR = PATHS.researchDir;
+const CONFIG_PATH = PATHS.configPath;
 
 function slugify(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-async function fetchEngines(person: Person): Promise<any[]> {
+async function fetchEngines(person: Person & { legacySlug?: string }): Promise<any[]> {
+  // person.name is a label here, so the file is <label>.json.
   const slug = slugify(person.name);
   const batchFile = join(BATCH_INPUTS_DIR, `${slug}.json`);
-  
+  const birth = { date: person.date, time: person.time, timezone: person.timezone, latitude: person.latitude, longitude: person.longitude, name: person.name };
+
   // Check if already fetched
   try {
     const existing = JSON.parse(readFileSync(batchFile, 'utf8'));
@@ -34,43 +43,31 @@ async function fetchEngines(person: Person): Promise<any[]> {
     }
   } catch {}
 
+  // Engine results fetched before labels existed sit under the old folder name:
+  // copy them to the label once, with the label as the name.
+  if (person.legacySlug && person.legacySlug !== slug) {
+    try {
+      const legacy = JSON.parse(readFileSync(join(BATCH_INPUTS_DIR, `${person.legacySlug}.json`), 'utf8'));
+      if (legacy.engines && legacy.engines.length >= 14) {
+        mkdirSync(BATCH_INPUTS_DIR, { recursive: true });
+        writeFileSync(batchFile, JSON.stringify({ birth_data: birth, engines: legacy.engines }, null, 2));
+        console.log(`  [${slug}] Reused ${legacy.engines.length} engines fetched earlier`);
+        return legacy.engines;
+      }
+    } catch {}
+  }
+
   // Fetch via the Selemene API
-  const fetcherScript = `
-import { fetchAllEngines, loadSelemeneKey, SELEMENE_BASE_URL } from './scripts/integratedreading/selemene/fetcher.js';
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-
-const birth = ${JSON.stringify({ date: person.date, time: person.time, timezone: person.timezone, latitude: person.latitude, longitude: person.longitude, name: person.name })};
-
-(async () => {
-  const key = await loadSelemeneKey();
-  if (!key) { process.stdout.write('ERROR:NO_KEY'); process.exit(1); }
-  const results = await fetchAllEngines(birth, { api_key: key, base_url: SELEMENE_BASE_URL, timeout_ms: 60000 });
-  mkdirSync('.batch-inputs', { recursive: true });
-  writeFileSync('.batch-inputs/${slug}.json', JSON.stringify({ birth_data: birth, engines: results }, null, 2));
-  process.stdout.write('OK:' + results.length);
-})().catch(e => { process.stdout.write('ERROR:' + e.message); process.exit(1); });
-`;
-
-  const tmpScript = `/tmp/fetch-${slug}.ts`;
-  writeFileSync(tmpScript, fetcherScript.trim());
-  
   try {
-    const output = execSync(`npx tsx ${tmpScript}`, {
-      cwd: '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/witness-agents',
-      timeout: 120000,
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    if (output.startsWith('OK:')) {
-      const count = parseInt(output.split(':')[1]);
-      console.log(`  [${slug}] Fetched ${count} engines`);
-      const data = JSON.parse(readFileSync(batchFile, 'utf8'));
-      return data.engines;
-    }
-    throw new Error(output);
+    const key = await loadSelemeneKey();
+    if (!key) throw new Error('no SELEMENE_API_KEY');
+    const results = await fetchAllEngines(birth, { api_key: key, base_url: SELEMENE_BASE_URL, timeout_ms: 60000 });
+    mkdirSync(BATCH_INPUTS_DIR, { recursive: true });
+    writeFileSync(batchFile, JSON.stringify({ birth_data: birth, engines: results }, null, 2));
+    console.log(`  [${slug}] Fetched ${results.length} engines`);
+    return results;
   } catch (e: any) {
-    console.error(`  [${slug}] Fetch error: ${e.stderr || e.message}`);
+    console.error(`  [${slug}] Fetch error: ${e.message}`);
     return [];
   }
 }
@@ -115,7 +112,7 @@ function setupSoloDir(person: Person): string {
 }
 
 function runL0(soloDir: string): { summary: any; lessons: string } {
-  const runnerWorkdir = '/Volumes/madara/2026/twc-vault/01-Projects/tryambakam-noesis/Selemene-engine-worktrees/plan-l0-kundali/packages/witness-pipeline';
+  const runnerWorkdir = PATHS.runnerWorkdir;
   
   const output = execSync(`pnpm tsx scripts/solo-l0-runner.ts "${soloDir}"`, {
     cwd: runnerWorkdir,
@@ -162,7 +159,10 @@ async function main() {
   const skipRun = process.argv.includes('--skip-run');
   
   const config = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
-  const batch: Person[] = config.batches[batchNum - 1];
+  const labels = LabelMap.load(PATHS.labelMapPath);
+  const rawBatch: Person[] | undefined = config.batches[batchNum - 1];
+  const batch = rawBatch ? labelBatch(rawBatch, labels) : rawBatch;
+  labels.save();
   
   if (!batch) {
     console.error(`Batch ${batchNum} not found. Batches: 1-${config.batches.length}`);
@@ -180,7 +180,7 @@ async function main() {
   for (let i = 0; i < batch.length; i++) {
     const person = batch[i];
     const slug = slugify(person.name);
-    console.log(`[${i + 1}/${batch.length}] ${person.name} (${person.date})`);
+    console.log(`[${i + 1}/${batch.length}] ${person.name}`);
     
     // Step 1: Fetch engines
     if (!skipFetch) {
@@ -199,8 +199,8 @@ async function main() {
         results.push({
           name: person.name,
           slug,
-          date: person.date,
-          time: person.time,
+          date: 'withheld',
+          time: 'withheld',
           hd_type: person.hd_type,
           profile: person.profile,
           authority: person.authority,
@@ -215,7 +215,7 @@ async function main() {
       } catch (e: any) {
         console.error(`  -> RUN ERROR: ${e.stderr || e.message}`);
         results.push({
-          name: person.name, slug, date: person.date,
+          name: person.name, slug, date: 'withheld',
           error: e.stderr || e.message,
         });
       }
