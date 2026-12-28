@@ -264,15 +264,11 @@ export const PRAHARS: readonly PraharInfo[] = [
 ]
 
 export function getPraharForHour(hour: number): PraharInfo {
-  const order = [6, 9, 12, 15, 18, 21, 0, 3]
-  for (let i = order.length - 1; i >= 0; i--) {
-    const start = order[i]
-    // Wrap around midnight
-    if (start <= hour || (start > 21 && hour < 6)) {
-      return PRAHARS[i]
-    }
-  }
-  return PRAHARS[0]
+  // Each prahar owns the three hours from its start_hour.
+  return (
+    PRAHARS.find((p) => p.start_hour <= hour && hour < p.start_hour + 3) ??
+    PRAHARS[0]
+  )
 }
 
 // ---------------------------------------------------------------------------
