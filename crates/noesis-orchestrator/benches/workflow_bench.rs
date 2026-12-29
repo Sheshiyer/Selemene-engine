@@ -11,7 +11,7 @@ use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criteri
 use noesis_core::{
     CalculationMetadata, EngineError, EngineInput, EngineOutput, Precision, ValidationResult,
 };
-use noesis_orchestrator::{ConsciousnessEngine, FullSpectrumWorkflow, WorkflowOrchestrator};
+use noesis_orchestrator::{ConsciousnessEngine, WorkflowOrchestrator};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -103,90 +103,6 @@ fn bench_input() -> EngineInput {
 }
 
 // ---------------------------------------------------------------------------
-// Benchmark: Full Spectrum Workflow
-// ---------------------------------------------------------------------------
-
-fn bench_full_spectrum(c: &mut Criterion) {
-    let runtime = Runtime::new().unwrap();
-
-    // Create engines with varying simulated delays (0-10ms each)
-    let engine_ids = [
-        "numerology",
-        "human-design",
-        "gene-keys",
-        "panchanga",
-        "vedic-clock",
-        "biorhythm",
-        "vimshottari",
-        "tarot",
-        "i-ching",
-        "enneagram",
-        "sigil-forge",
-        "sacred-geometry",
-        "biofield",
-        "face-reading",
-    ];
-
-    let mut group = c.benchmark_group("full_spectrum");
-    group.measurement_time(Duration::from_secs(10));
-
-    // Benchmark with zero delay (pure overhead measurement)
-    {
-        let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-        for id in &engine_ids {
-            engines.insert(id.to_string(), Arc::new(BenchMockEngine::new(id, 0)));
-        }
-        let workflow = FullSpectrumWorkflow::new(engines);
-        let input = bench_input();
-
-        group.bench_function("14_engines_zero_delay", |b| {
-            b.iter(|| {
-                runtime
-                    .block_on(async { black_box(workflow.execute(input.clone()).await.unwrap()) })
-            })
-        });
-    }
-
-    // Benchmark with realistic delays (1ms per engine)
-    {
-        let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-        for id in &engine_ids {
-            engines.insert(id.to_string(), Arc::new(BenchMockEngine::new(id, 1000)));
-            // 1ms
-        }
-        let workflow = FullSpectrumWorkflow::new(engines);
-        let input = bench_input();
-
-        group.bench_function("14_engines_1ms_each", |b| {
-            b.iter(|| {
-                runtime
-                    .block_on(async { black_box(workflow.execute(input.clone()).await.unwrap()) })
-            })
-        });
-    }
-
-    // Benchmark with 10ms delays (parallel should still complete fast)
-    {
-        let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-        for id in &engine_ids {
-            engines.insert(id.to_string(), Arc::new(BenchMockEngine::new(id, 10000)));
-            // 10ms
-        }
-        let workflow = FullSpectrumWorkflow::new(engines);
-        let input = bench_input();
-
-        group.bench_function("14_engines_10ms_each", |b| {
-            b.iter(|| {
-                runtime
-                    .block_on(async { black_box(workflow.execute(input.clone()).await.unwrap()) })
-            })
-        });
-    }
-
-    group.finish();
-}
-
-// ---------------------------------------------------------------------------
 // Benchmark: Individual Workflows
 // ---------------------------------------------------------------------------
 
@@ -252,48 +168,5 @@ fn bench_individual_workflows(c: &mut Criterion) {
     group.finish();
 }
 
-// ---------------------------------------------------------------------------
-// Benchmark: Scaling
-// ---------------------------------------------------------------------------
-
-fn bench_scaling(c: &mut Criterion) {
-    let runtime = Runtime::new().unwrap();
-
-    let mut group = c.benchmark_group("scaling");
-    group.measurement_time(Duration::from_secs(10));
-
-    // Test with different numbers of engines
-    for engine_count in [1, 5, 10, 20, 50] {
-        let mut engines: HashMap<String, Arc<dyn ConsciousnessEngine>> = HashMap::new();
-        for i in 0..engine_count {
-            let id = format!("engine-{}", i);
-            engines.insert(id.clone(), Arc::new(BenchMockEngine::new(&id, 1000)));
-            // 1ms each
-        }
-
-        let workflow = FullSpectrumWorkflow::new(engines);
-        let input = bench_input();
-
-        group.bench_with_input(
-            BenchmarkId::new("engines", engine_count),
-            &input,
-            |b, input| {
-                b.iter(|| {
-                    runtime.block_on(async {
-                        black_box(workflow.execute(input.clone()).await.unwrap())
-                    })
-                })
-            },
-        );
-    }
-
-    group.finish();
-}
-
-criterion_group!(
-    benches,
-    bench_full_spectrum,
-    bench_individual_workflows,
-    bench_scaling,
-);
+criterion_group!(benches, bench_individual_workflows,);
 criterion_main!(benches);

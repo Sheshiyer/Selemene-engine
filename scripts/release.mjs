@@ -107,8 +107,6 @@ const VERSIONED_SATELLITES = [
     file: 'Dockerfile.prod',
     pattern: /(org\.opencontainers\.image\.version=")[\d.]+(")/,
   },
-  { file: 'bridges/cli/package.json', pattern: /("version"\s*:\s*")[\d.]+(")/ },
-  { file: 'bridges/cli/src/cli.ts', pattern: /(\.version\(")[\d.]+("\))/ },
   { file: 'apps/admin-web/package.json', pattern: /("version"\s*:\s*")[\d.]+(")/ },
   { file: 'packages/noesis-sdk-ts/package.json', pattern: /("version"\s*:\s*")[\d.]+(")/ },
   {

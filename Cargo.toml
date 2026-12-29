@@ -12,7 +12,6 @@ members = [
     "crates/noesis-bridge",
     "crates/noesis-api",
     "crates/noesis-vedic-api",
-    "crates/noesis-integration",
     # SDK for TUI/Desktop/Agent clients
     "crates/noesis-sdk",
     # Terminal User Interface

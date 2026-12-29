@@ -1274,8 +1274,8 @@ pub fn create_router(state: AppState, config: &ApiConfig) -> Router {
     let dependency_health_config = Arc::new(DependencyHealthConfig::from_env());
 
     base.route("/health", get(health_handler))
-        .route("/health/live", get(health_handler)) // Kubernetes liveness probe
-        .route("/health/ready", get(readiness_handler)) // Kubernetes readiness probe
+        .route("/health/live", get(health_handler)) // liveness probe
+        .route("/health/ready", get(readiness_handler)) // readiness probe
         .route(
             "/health/dependencies",
             get(dependency_health_handler).layer(Extension(dependency_health_config)),

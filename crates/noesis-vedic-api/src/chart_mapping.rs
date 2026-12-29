@@ -284,24 +284,6 @@ pub(crate) fn read_f64(entry: &Value, key: &str) -> Option<f64> {
     entry.get(key).and_then(Value::as_f64)
 }
 
-/// Required-field variant of [`read_f64`] for callers that cannot fall back
-/// to a default.
-pub(crate) fn require_f64(entry: &Value, key: &str, ctx: &str) -> VedicApiResult<f64> {
-    read_f64(entry, key).ok_or_else(|| VedicApiError::Parse {
-        message: format!("{}: missing or non-numeric '{}'", ctx, key),
-    })
-}
-
-/// Required-field variant for unsigned integers.
-pub(crate) fn require_u64(entry: &Value, key: &str, ctx: &str) -> VedicApiResult<u64> {
-    entry
-        .get(key)
-        .and_then(Value::as_u64)
-        .ok_or_else(|| VedicApiError::Parse {
-            message: format!("{}: missing or non-integer '{}'", ctx, key),
-        })
-}
-
 fn classify_house(n: u8) -> HouseType {
     match n {
         1 | 5 | 9 => HouseType::Dharma,

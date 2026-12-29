@@ -35,7 +35,6 @@ COPY crates/noesis-orchestrator/Cargo.toml ./crates/noesis-orchestrator/Cargo.to
 COPY crates/noesis-bridge/Cargo.toml ./crates/noesis-bridge/Cargo.toml
 COPY crates/noesis-api/Cargo.toml ./crates/noesis-api/Cargo.toml
 COPY crates/noesis-vedic-api/Cargo.toml ./crates/noesis-vedic-api/Cargo.toml
-COPY crates/noesis-integration/Cargo.toml ./crates/noesis-integration/Cargo.toml
 COPY crates/noesis-sdk/Cargo.toml ./crates/noesis-sdk/Cargo.toml
 COPY crates/noesis-tui/Cargo.toml ./crates/noesis-tui/Cargo.toml
 COPY crates/engine-panchanga/Cargo.toml ./crates/engine-panchanga/Cargo.toml
@@ -57,7 +56,7 @@ COPY crates/engine-transits/Cargo.toml ./crates/engine-transits/Cargo.toml
 RUN for crate in \
       noesis-core noesis-data noesis-cache noesis-auth noesis-metrics \
       noesis-witness noesis-orchestrator noesis-bridge noesis-vedic-api \
-      noesis-integration noesis-sdk \
+      noesis-sdk \
       engine-panchanga engine-numerology engine-biorhythm engine-human-design \
       engine-vimshottari engine-gene-keys engine-vedic-clock engine-biofield \
       engine-biofield-capture engine-face-reading engine-financial-biosensor \

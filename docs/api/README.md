@@ -11,7 +11,6 @@ Not prediction. Reflection. Inquiry. Witness.
 
 - **Live OpenAPI Spec** (v3.3.1): [https://selemene.tryambakam.space/api/openapi.json](https://selemene.tryambakam.space/api/openapi.json)
 - **Swagger UI**: [https://selemene.tryambakam.space/api/docs](https://selemene.tryambakam.space/api/docs)
-- **OpenAPI YAML** (local ref): [openapi.yaml](./openapi.yaml)
 - **Engines**: [engines.md](./engines.md)
 - **Workflows**: [workflows.md](./workflows.md)
 - **Authentication**: [authentication.md](./authentication.md)

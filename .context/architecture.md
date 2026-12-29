@@ -317,7 +317,6 @@ Rust Orchestrator
 | Component | Technology | Purpose |
 |-----------|------------|---------|
 | Containerization | Docker | Consistent deployment |
-| Orchestration | Kubernetes | Production scaling |
 | Cache | Redis 7 | Distributed caching |
 | Database | PostgreSQL 16 | Metadata storage |
 | Reverse Proxy | nginx / Traefik | Load balancing |
@@ -410,7 +409,6 @@ selemene-engine/
 ├── data/                      # Runtime data
 │   ├── ephemeris/             # Swiss Ephemeris files
 │   └── wisdom-docs/           # Wisdom text data
-├── monitoring/                # Prometheus/Grafana configs
 ├── docs/                      # Documentation
 └── tests/                     # Integration tests
 ```

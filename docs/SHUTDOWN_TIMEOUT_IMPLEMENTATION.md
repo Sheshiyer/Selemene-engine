@@ -221,7 +221,7 @@ The timeout is the outermost layer (applied first), ensuring it covers all proce
 
 ### Deployment
 
-1. **Container Orchestration**: Works with Docker, Kubernetes SIGTERM signals
+1. **Container Orchestration**: Works with Docker SIGTERM signals
 2. **Systemd**: Compatible with systemd service management
 3. **Process Managers**: Works with PM2, systemd, supervisord
 

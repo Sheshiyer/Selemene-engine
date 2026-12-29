@@ -10,7 +10,7 @@ It reflects the rich contract after the July 2026 updates: language, relationshi
 
 | Surface              | Path                                      | When to use |
 |----------------------|-------------------------------------------|-------------|
-| Deterministic (Rust) | `@selemene/bridge` or direct `POST /api/v1/workflows/{id}/execute` | Birth, compatibility, transit reports |
+| Deterministic (Rust) | direct `POST /api/v1/workflows/{id}/execute` | Birth, compatibility, transit reports |
 | Narrative Witness    | `packages/witness-pipeline` → `IntegratedReadingOrchestrator` (live via Rust `/api/v1/assets/generate`) | Rich multi-subject readings, relationship-aware, language-aware, L0-L5, synastry |
 
 Most agent work now goes through the **narrative witness** surface.

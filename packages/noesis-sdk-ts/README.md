@@ -111,7 +111,6 @@ console.log(result.witness_layer?.question); // "What are you not saying?"
 | `interpretWitness(input, options?)` | `/api/v1/witness/interpret` — rich Aletheios + Pichet dyad (Selemene canonical) |
 | `validateEngine(engineId, options?)` | Returns `{ valid: boolean }` |
 | `rateLimitInfo` | Last parsed `X-RateLimit-*` headers |
-| `generatePremiumAsset(...)` (additive) | Premium multi-pass asset generation (additive surface; Selemene canonical) |
 
 ## Billing availability
 

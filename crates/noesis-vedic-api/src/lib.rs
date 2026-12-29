@@ -85,23 +85,11 @@ pub mod rate_limiter;
 // Cached client (main interface)
 pub mod cached_client;
 
-// Unified service
-pub mod service;
-
 // Resilience layer: fallback chain + exponential backoff (FAPI-098, FAPI-105)
 pub mod resilience;
 
 // Native fallback calculator (FAPI-098)
 pub mod fallback;
-
-// Batch request optimization (FAPI-106)
-pub mod batch;
-
-// Metrics and monitoring (FAPI-099)
-pub mod metrics;
-
-// API versioning (FAPI-107)
-pub mod versioning;
 
 // Dasha types
 pub mod dasha;
@@ -115,9 +103,6 @@ pub mod chart;
 // Mappers from upstream JSON envelopes into typed chart::BirthChart / NavamsaChart.
 pub mod chart_mapping;
 
-// House cusps from POST /western/houses
-pub mod houses;
-
 // Birth chart enrichments
 pub mod birth_chart;
 
@@ -127,62 +112,14 @@ pub mod vargas;
 // Deterministic noesis.vedic-lineage.v1 calculators
 pub mod lineage;
 
-// Progressions
-pub mod progressions;
-
 // Panchang modules
 pub mod panchang;
 
 // HTTP 429 rate limit handling with exponential backoff (FAPI-105)
 pub mod rate_limit;
 
-// Retry logic with exponential backoff (FAPI-006)
-pub mod retry;
-
-// Circuit breaker pattern (FAPI-008)
-pub mod circuit_breaker;
-
 // Transits module (FAPI-073 to FAPI-078)
 pub mod transits;
-
-// Yogas module (FAPI-063 to FAPI-066)
-pub mod yogas;
-
-// Shadbala module (FAPI-067 to FAPI-069)
-pub mod shadbala;
-
-// Ashtakavarga module (FAPI-070 to FAPI-072)
-pub mod ashtakavarga;
-
-// Muhurta module (FAPI-081 to FAPI-086)
-pub mod muhurta;
-
-// Report generator (FAPI-111)
-pub mod report_generator;
-
-// Daily panchang service (FAPI-112)
-pub mod daily_panchang;
-
-// Hora alarms (FAPI-113)
-pub mod hora_alarms;
-
-// Dasha alerts (FAPI-114)
-pub mod dasha_alerts;
-
-// Festivals (FAPI-115)
-pub mod festivals;
-
-// Eclipses (FAPI-116)
-pub mod eclipses;
-
-// Fasting / Vrat (FAPI-117)
-pub mod fasting;
-
-// Naming / Namkaran (FAPI-118)
-pub mod naming;
-
-// Remedies (FAPI-119, FAPI-120)
-pub mod remedies;
 
 // Offline sunrise/sunset (NOAA solar position)
 pub mod sun;
@@ -206,7 +143,6 @@ pub use config::{Config, ProviderType};
 pub use error::{Result, VedicApiError, VedicApiResult};
 pub use rate_limit::{RateLimitConfig, RateLimitHandler};
 pub use rate_limiter::{RateLimitStatus, RateLimiter};
-pub use service::VedicApiService;
 
 // Re-export Dasha types
 pub use dasha::{DashaLevel, DashaPeriod, DashaPlanet, DashaTree, VimshottariDasha};

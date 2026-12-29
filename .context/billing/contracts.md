@@ -273,7 +273,7 @@ CREATE TABLE reconcile_runs (
 
 - No write surface for `plan_catalog` (change via migration only)
 - No refund triggering (refund via Dodo dashboard)
-- Reconcile trigger is informational only (returns the kubectl/cli command;
+- Reconcile trigger is informational only (returns the cli command;
   the bin runs out-of-process under cron infrastructure)
 
 ### Frontend surface

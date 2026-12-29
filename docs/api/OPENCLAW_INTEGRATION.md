@@ -62,7 +62,6 @@ It contains:
 - Base URL, auth header, health check
 - Engine list (17) and workflow list (6)
 - `EngineInput` for direct engine/workflow calls
-- Bridge tooling (`@selemene/bridge`, Hermes bridge, etc.)
 
 Everything else for **narrative witness reports** has moved to the rich contract described in `AGENT_FLOW.md`.
 

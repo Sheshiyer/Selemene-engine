@@ -5,8 +5,7 @@
 //! 120-year timeline natively via `engine-vimshottari` (Moon longitude →
 //! nakshatra → dasha balance → mahadashas → complete timeline) and maps the
 //! result into the canonical `crate::dasha::VimshottariDasha` shape so
-//! `CachedVedicClient`, `VedicApiService`, and downstream callers keep
-//! working unchanged.
+//! `CachedVedicClient` and downstream callers keep working unchanged.
 //!
 //! Public types (`VimshottariRequest`, `VimshottariApiResponse`, …) are
 //! preserved for source-compat.

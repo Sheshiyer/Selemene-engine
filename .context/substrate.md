@@ -225,7 +225,6 @@ Located in `data/wisdom-docs/`, extracted from WitnessOS:
 
 ### Infrastructure
 - **Deployment**: Docker containers
-- **Orchestration**: Kubernetes (production)
 - **Monitoring**: Prometheus + Grafana
 - **Logging**: Structured JSON logs
 

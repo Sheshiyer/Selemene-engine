@@ -58,10 +58,6 @@ importers:
         specifier: ^4.1.5
         version: 4.1.9(@types/node@20.17.57)(msw@2.14.6(@types/node@20.17.57)(typescript@5.6.3))(vite@5.4.21(@types/node@20.17.57))
 
-  packages/biofield-api-client: {}
-
-  packages/biofield-domain: {}
-
   packages/noesis-engine-sdk:
     devDependencies:
       '@types/bun':
